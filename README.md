@@ -40,7 +40,7 @@ Then open http://localhost:8000. There is no build step and nothing to install. 
 | js/build.js | Geometry builder, cel material, animation helpers |
 | js/render.js | Renderer and the ink outline pass |
 | js/player.js | First-person controller and camera |
-| js/audio.js | The generated funk band, its mix per room, one instrument per game, room noise and effects |
+| js/audio.js | The generated 1970s jazz piano trio, its mix per room, one instrument per game, room noise and effects |
 | js/ui.js, style.css, index.html | HUD, control strip, menus |
 | js/games/ | One file per game, all extending `Game` in base.js |
 | js/main.js | Places games on the floor (`furnish`), input, main loop |
