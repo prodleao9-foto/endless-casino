@@ -1,4 +1,4 @@
-// The run: money, actions, quota, upgrades, events, saving. Emits events; knows nothing about graphics.
+// The run: money, time, quota, upgrades, events, saving. Emits events; knows nothing about graphics.
 import { CONFIG, quotaFor, nice, money } from './config.js';
 import { byId, rollUpgrades } from './upgrades.js';
 import { EVENTS, GAMES } from './events.js';
@@ -43,13 +43,13 @@ function rollEvent() {
   if (id === 'market') e.stock = rollUpgrades(S.owned, 3, true);
   return e;
 }
-const blackoutFor = () => CONFIG.blackoutActions - mod('blackout');
+const blackoutFor = () => CONFIG.blackoutSeconds - mod('blackout');
 export const eventDesc = id => EVENTS[id].desc.replace('{blackout}', blackoutFor());
 const levelQuota = () => nice(quotaFor(S.level) * (1 - mod('quotaCut')));
 function openLevel() {
   S.quota = levelQuota();
-  S.actionsMax = S.actions = CONFIG.actionsPerLevel + mod('actions');
-  S.used = 0; S.insured = 0; S.seen = {}; S.gauntletDone = S.firstWon = S.cushioned = S.overtime = false;
+  S.left = CONFIG.levelSeconds + mod('seconds'); S.clock = 0; // seconds left, seconds gone
+  S.insured = 0; S.seen = {}; S.gauntletDone = S.firstWon = S.cushioned = S.overtime = S.timeTold = false;
   S.event = rollEvent(); S.lastEvent = S.event?.id;
   S.shop = rollUpgrades(S.owned, 3 + mod('shopSlots')).map(id => ({ id, sold: false }));
 }
@@ -60,7 +60,7 @@ export function newRun() {
 }
 export function continueRun() {
   const s = store.get(SAVE); if (!s) return false;
-  S = s; if (S.pending) { S.money += S.pending; S.pending = 0; }
+  S = s; if (S.left === undefined) { S.left = CONFIG.levelSeconds + mod('seconds'); S.clock = 0; } if (S.pending) { S.money += S.pending; S.pending = 0; }
   if (!S.offer) rescue(); save(); emit('level'); emit('change'); return true;
 }
 export const leaveRun = () => { save(); S = null; };
@@ -73,7 +73,7 @@ export function blocked(game) {
   const c = S.event?.closed || [];
   if (c.includes(game)) {
     if (S.event.id === 'inspect') return 'Closed for inspection this level';
-    const left = blackoutFor() - S.used; if (left > 0) return `No power. Back after ${left} more action${left === 1 ? '' : 's'}`;
+    const left = Math.ceil(blackoutFor() - S.clock); if (left > 0) return `No power for ${left} more second${left === 1 ? '' : 's'}`;
   }
   return null;
 }
@@ -82,28 +82,22 @@ export function maxBet(game, boost = 1) {
   const t = 1 + CONFIG.tighten.table * Math.max(0, S.level - CONFIG.tighten.from);
   return Math.max(CONFIG.minBet, Math.floor(nice(quotaFor(S.level) * base * boost * (1 + mod('maxBet')) / t) / 5) * 5);
 }
-// Will this play use an action?
-export function isFree(game) {
-  if (mod('variety') && !S.seen[game]) return 'Variety Act';
-  if (game === 'slots' && mod('freePull') && S.spins % 3 === 2) return 'Greased Lever';
-  return null;
-}
+// The clock. Called every frame while walking or playing; a round already under way may finish after zero.
+export function passTime(sec) { if (!S || S.over || S.offer || S.left <= 0) return; S.left = Math.max(0, S.left - sec); S.clock += sec; }
+export function addTime(sec) { S.left += sec; save(); emit('change'); }
 export function canPlay(game, amt) {
   if (amt < CONFIG.minBet) return 'Place a bet';
   if (amt > S.money) return 'Not enough money';
-  if (S.actions <= 0 && !isFree(game)) return S.money >= S.quota ? 'No actions left. Pay the cashier' : 'No actions left';
+  if (S.left <= 0) return S.money >= S.quota ? 'Time is up. Pay the cashier' : 'Time is up';
   return null;
 }
-// Take the stake and use an action. `pending` is what a reload would give back.
+// Take the stake. `pending` is what a reload would give back.
 export function stake(game, amt, pending = amt) {
-  const free = isFree(game);
   S.money -= amt;
-  if (!free) S.actions--;
-  S.used++; S.seen[game] = 1;
-  if (game === 'slots') { S.spins++; S.jackpot += CONFIG.jackpot.step; }
+  if (!S.seen[game]) S.left += mod('variety'); S.seen[game] = 1;
+  if (game === 'slots') { if (S.spins % 3 === 2) S.left += mod('freePull'); S.spins++; S.jackpot += CONFIG.jackpot.step; }
   S.stats.games++; S.stats.by[game] = (S.stats.by[game] || 0) + 1;
   S.pending = pending; save(); emit('change');
-  return free;
 }
 export function raise(amt) { S.money -= amt; S.pending += amt; save(); emit('change'); }
 // All bonuses are worked out here, and listed so the player can see the sum.
@@ -113,7 +107,7 @@ export function reckon(game, staked, gross, o = {}) {
   if (profit > 0) {
     if (mod('profit')) add(from('profit'), profit * mod('profit'));
     const st = Math.min(5, S.streak); if (mod('streak') && st) add(`${from('streak')}, ${st} in a row`, profit * mod('streak') * st);
-    if (mod('lastCall') && S.actions < 3) add('Last Call', profit * mod('lastCall'));
+    if (mod('lastCall') && S.left <= 30) add('Last Call', profit * mod('lastCall'));
     if (mod('underdog') && S.money < S.quota / 4) add('Underdog', profit * mod('underdog'));
     if (o.vip && S.event?.id === 'vip') add('VIP Night', profit * .1);
     if (o.vip && mod('vipProfit')) add(from('vipProfit'), profit * mod('vipProfit'));
@@ -138,18 +132,17 @@ export function settle(r) {
   S.money += r.total; S.pending = 0; rescue(); save(); emit('change');
 }
 // The two abilities that step in just before a run would end.
-function rescue() {
+export function rescue() {
   const extra = mod('overtime') && !S.overtime;
-  if (mod('parachute') && !S.bailed && S.money < CONFIG.minBet && (S.actions > 0 || extra)) {
+  if (mod('parachute') && !S.bailed && S.money < CONFIG.minBet && (S.left > 0 || extra)) {
     const v = Math.max(CONFIG.minBet, nice(S.quota * mod('parachute'))); S.bailed = true; S.money += v; emit('rescue', `${from('parachute')}: ${money(v)} to get back on your feet`);
   }
-  if (extra && S.actions <= 0 && S.money >= CONFIG.minBet && S.money < S.quota) {
-    S.overtime = true; S.actions += mod('overtime'); S.actionsMax = Math.max(S.actionsMax, S.actions); emit('rescue', `${from('overtime')}: ${mod('overtime')} more actions`);
+  if (extra && S.left <= 0 && S.money >= CONFIG.minBet && S.money < S.quota) {
+    S.overtime = true; S.left += mod('overtime'); emit('rescue', `${from('overtime')}: ${mod('overtime')} more seconds`);
   }
 }
-export const isBust = () => S && !S.pending && (S.money < CONFIG.minBet || (S.actions <= 0 && S.money < S.quota && !canStillPlay()));
-const canStillPlay = () => mod('variety') && GAMES.some(g => !S.seen[g] && !blocked(g));
-export const endReason = () => S.money < CONFIG.minBet ? 'You ran out of money.' : 'You ran out of actions before you could pay.';
+export const isBust = () => S && !S.pending && (S.money < CONFIG.minBet || (S.left <= 0 && S.money < S.quota));
+export const endReason = () => S.money < CONFIG.minBet ? 'You ran out of money.' : 'Time ran out before you had the quota.';
 
 export const nextCredit = () => nice(quotaFor(S.level + 1) * (CONFIG.houseCredit + mod('credit')) / (1 + CONFIG.tighten.credit * Math.max(0, S.level - CONFIG.tighten.from)));
 export function payQuota() {
@@ -174,15 +167,16 @@ export function takeOffer(id) {
   openLevel(); save(); emit('level'); emit('change'); return credit;
 }
 export const priceOf = id => Math.max(5, nice(quotaFor(S.level) * CONFIG.shopPrice[byId[id].rar] * (1 - mod('shopCut'))));
+// After time is up the quota money is spoken for: spending it would end the run.
+export const canBuy = id => S.money - priceOf(id) >= (S.left > 0 ? CONFIG.minBet : S.quota);
 export function buy(id) {
-  const p = priceOf(id); if (S.money - p < CONFIG.minBet) return false;
-  const a = mod('actions');
+  const p = priceOf(id); if (!canBuy(id)) return false;
+  const a = mod('seconds');
   S.money -= p; S.owned[id] = (S.owned[id] || 0) + 1;
-  S.actions += mod('actions') - a; S.actionsMax += mod('actions') - a;
+  S.left += mod('seconds') - a;
   const it = S.shop.find(x => x.id === id && !x.sold); if (it) it.sold = true;
   save(); emit('change'); emit('bought', id); return true;
 }
-export function addActions(n) { S.actions += n; S.actionsMax = Math.max(S.actionsMax, S.actions); save(); emit('change'); }
 export function endRun() {
   S.over = true; const s = S.stats, best = {};
   const up = (k, v) => { if (v > records[k]) { records[k] = v; best[k] = true; } };

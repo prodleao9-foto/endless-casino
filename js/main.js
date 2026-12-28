@@ -4,7 +4,7 @@ import { buildWorld, world, refreshWorld, paintQuota, block } from './world.js';
 import { tick, tween, wait, ease } from './build.js';
 import { fx } from './fx.js';
 import { player as P, move, turn, spawn, go, cam, rig } from './player.js';
-import { S, on, save, newRun, continueRun, leaveRun, settings, officeOpen, vipOpen, isBust, endReason, money, hasSave, eventDesc } from './state.js';
+import { S, on, save, newRun, continueRun, leaveRun, settings, officeOpen, vipOpen, isBust, endReason, money, hasSave, eventDesc, passTime } from './state.js';
 import { EVENTS } from './events.js';
 import { ui, touch } from './ui.js';
 import { startAudio, sfx, setZone } from './audio.js';
@@ -35,8 +35,8 @@ function furnish() {
 }
 /* ---- moving between walking, playing, menu ---- */
 const setMode = m => { mode = m; ui.show(m); P.on = m === 'walk'; P.stick.x = P.stick.y = 0; };
-function use() { if (mode !== 'walk' || !near || near.why()) return; P.keys = {}; if (near.use) { sfx('click'); return near.use(); } const g = near; document.exitPointerLock?.(); setMode('play'); ui.prompt(null); ui.game = g; g.enter(); go('station', () => g.view()); sfx('whoosh'); }
-function leave() { const g = ui.game; if (!g || !g.canLeave()) return; g.leave(); ui.game = null; fast = 1; ui.closePanel(); setMode('walk'); go('walk', null, .7); save(); if (P.wasLocked) lock(); }
+function use() { if (mode !== 'walk' || !near || near.why()) return; P.keys = {}; if (near.use) { sfx('click'); return near.use(); } const g = near; document.exitPointerLock?.(); setMode('play'); ui.prompt(null); ui.game = g; g.enter(); go('station', () => g.view(), g.inSec); sfx('whoosh'); }
+function leave() { const g = ui.game; if (!g || !g.canLeave()) return; g.leave(); ui.game = null; fast = 1; ui.closePanel(); setMode('walk'); go('walk', null, g.outSec || .7); save(); if (P.wasLocked) lock(); }
 ui.look = g => go('station', () => g.view(), .8);
 Object.assign(ui.hooks, {
   leave, use, fast: () => { fast = 3.2; }, pause: () => mode === 'walk' && ui.open('pause'), resume: () => { P.keys = {}; if (mode === 'walk' && P.wasLocked) lock(); }, quality: resize, bought: () => refreshWorld(true),
@@ -78,18 +78,19 @@ addEventListener('keydown', e => {
 /* ---- main loop ---- */
 const tintC = new T.Color(), dir = new T.Vector3(), to = new T.Vector3();
 function find() { let b = null, bd = 9; camera.getWorldDirection(dir); for (const s of stations) { const p = s.spot, d = Math.hypot(p.x - P.x, p.z - P.z); if (d > s.r || d > bd) continue; to.set(s.group.position.x - P.x, 0, s.group.position.z - P.z).normalize(); if (to.x * dir.x + to.z * dir.z < .45) continue; bd = d; b = s; } near = b; ui.prompt(b && b.prompt(), b && b.why()); }
-export function frame(dt) {
+export function frame(dt, real = dt) { // `real` keeps the level clock honest when frames are slow
   clock += dt; const g = ui.game; if (!(g && g.busy)) fast = 1; tick(dt * fast); if (mode === 'walk' && !ui.modal) { move(dt); find(); } if (S && !S.over && mode !== 'menu' && !document.hidden) { S.stats.time += dt; if ((saveT += dt) > 15) { saveT = 0; save(); } }
-  view.shiftTo = mode === 'play' && ui.panelH ? (view.h < 480 ? 18 : ui.panelH * .5) - 18 : 0; view.sxTo = mode === 'play' && ui.panelH && view.h < 480 ? Math.min(330, view.w * .44) / 2 : 0; cam(dt, clock, ui.panelH); ui.eye.x = camera.position.x; ui.eye.z = camera.position.z; ui.tick(dt); fx.update(dt, clock);
+  if (S && !S.over && !S.offer && mode !== 'menu' && !ui.modal && !document.hidden) { passTime(real); if (S.left <= 0 && !g?.busy) ui.timeUp(); }
+  view.shiftTo = mode === 'play' && g?.full ? g.shift || 0 : mode === 'play' && ui.panelH ? (view.h < 480 ? 18 : ui.panelH * .5) - 18 : 0; view.sxTo = mode === 'play' && !g?.full && ui.panelH && view.h < 480 ? Math.min(330, view.w * .44) / 2 : 0; cam(dt, clock, ui.panelH); ui.eye.x = camera.position.x; ui.eye.z = camera.position.z; ui.tick(dt); fx.update(dt, clock);
   for (const p of world.people) { const r = p.root.position; if (Math.hypot(r.x - camera.position.x, r.z - camera.position.z) < 22) p.update(dt, ui.eye); } for (const s of stations) s.update?.(dt); for (const a of world.anim) a(clock, ui.eye);
   const zone = mode === 'menu' ? 'hall' : zoneOf(camera.position.x, camera.position.z); setZone(zone); juice.tint.lerp(tintC.set(TINT[zone]), Math.min(1, dt * 2)); ui.yaw = camera.rotation.y;
 }
-let last = 0, shadowT = 0; function loop(t) { requestAnimationFrame(loop); if (window.__stop) return; const dt = Math.min(.05, (t - last) / 1000 || .016); watchFps((t - last) / 1000 || .016); last = t; frame(dt); if ((shadowT += dt) > (settings.quality === 'low' ? 1e9 : .066)) { shadowT = 0; renderer.shadowMap.needsUpdate = mode === 'play'; } draw(clock); }
+let last = 0, shadowT = 0; function loop(t) { requestAnimationFrame(loop); if (window.__stop) return; const dt = Math.min(.05, (t - last) / 1000 || .016); watchFps((t - last) / 1000 || .016); const real = Math.min(1, (t - last) / 1000 || 0); last = t; frame(dt, real); if ((shadowT += dt) > (settings.quality === 'low' ? 1e9 : .066)) { shadowT = 0; renderer.shadowMap.needsUpdate = mode === 'play'; } draw(clock); }
 async function boot() {
   const say = t => $('loadText').textContent = t, breathe = () => new Promise(r => setTimeout(r, 20));
   try {
     say('Inking the signs'); await Promise.race([Promise.all(['64px Shrikhand', '64px Monoton', '64px "Bowlby One"', '64px "Barlow Condensed"', '64px Limelight', '64px Bangers'].map(f => document.fonts.load(f, 'A7$'))), new Promise(r => setTimeout(r, 4000))]); await breathe();
-    initRender(cv); say('Laying the carpet'); await breathe(); buildWorld(scene); say('Dealing in the staff'); await breathe(); furnish(); fx.init(scene, world.tx.glow); scene.traverse(o => { if (o.isMesh && !o.material.isShaderMaterial) { } }); refreshWorld(true); renderer.shadowMap.needsUpdate = true; say('Warming up the lights'); await breathe(); toMenu(); rig.k = 1; frame(.016); draw(0); $('loading').remove(); requestAnimationFrame(loop);
+    initRender(cv); say('Laying the carpet'); await breathe(); buildWorld(scene); say('Dealing in the staff'); await breathe(); furnish(); fx.init(scene, world.tx.glow); scene.traverse(o => { if (o.isMesh && !o.material.isShaderMaterial) { } }); refreshWorld(true); scene.traverse(o => { if (o.isLight) o.layers.enable(1); }); renderer.shadowMap.needsUpdate = true; say('Warming up the lights'); await breathe(); toMenu(); rig.k = 1; frame(.016); draw(0); $('loading').remove(); requestAnimationFrame(loop);
     if (window.__test) Object.assign(window, { G: { stations, P, ui, frame, draw, use, world, renderer, camera, view, find, get S() { return S; }, get mode() { return mode; }, get clock() { return clock; }, rig, scene } });
   } catch (e) { console.error(e); say('This device could not open the casino. It needs a browser with WebGL 2.'); }
 }

@@ -7,6 +7,7 @@ import { SLOTS, buildReels, windowAt, scoreSlot, spinStops, pairReel, SYMBOL_NAM
 import { S, mod, money, CONFIG, on, settings } from '../state.js';
 import { sfx } from '../audio.js';
 import { ui } from '../ui.js';
+import { camera, renderer, view } from '../render.js';
 const LOOK = {
   fruit: { a: 0xc4222f, b: 0xf2b43a, c: 0x7a1424, ink: '#c4222f', bg: '#ffe2a0' }, neon: { a: 0x2450d8, b: 0xff4f86, c: 0x171f6a, ink: '#ff4f86', bg: '#141a66' },
   comet: { a: 0x0f9a5c, b: 0xffc23d, c: 0x085234, ink: '#ffc23d', bg: '#085234' }, vault: { a: 0x6a34a8, b: 0xe0a02f, c: 0x331a58, ink: '#ffd36b', bg: '#331a58' },
@@ -44,10 +45,29 @@ function payArt(g, type) {
   g.lineWidth = 8; g.strokeStyle = '#160a10'; g.strokeRect(4, 4, 760, 352);
 }
 function screen(g, L, a, b) { g.fillStyle = '#1a0a10'; g.fillRect(0, 0, 512, 96); g.fillStyle = '#ffb52e'; g.textBaseline = 'middle'; g.textAlign = b ? 'left' : 'center'; fit(g, a, b ? 20 : 256, 52, b ? 230 : 470, 50, '"Bowlby One", Impact'); if (b) { g.textAlign = 'right'; g.fillStyle = '#ff5a3c'; fit(g, b, 492, 52, 230, 50, '"Bowlby One", Impact'); } }
-export function refreshSlots() { // upgrades can change the strips
-  for (const t in share) { const s = share[t]; s.reels = buildReels(t, mod); s.tex.forEach((x, i) => { paintReel(x.g, s.reels[i]); x.needsUpdate = true; }); s.pay.redraw(g => payArt(g, t)); }
+function payCol(g, type) { // the same table in one column, for the side of a wide screen
+  const L = LOOK[type], def = SLOTS[type], rows = Object.entries(def.pays).concat(!def.pays.WWW && S && mod('wild') ? [['WWW', 100]] : []).slice(0, 8), h = 556 / rows.length, z = Math.min(66, h * .92); g.fillStyle = L.bg; g.fillRect(0, 0, 364, 572); g.textBaseline = 'middle'; g.textAlign = 'right'; g.font = '42px "Bowlby One", Impact';
+  rows.forEach(([k, v], i) => { const y = 8 + h * (i + .5); [...k].forEach((s, j) => symbol(g, s, 44 + j * z * .98, y, z)); g.fillStyle = type !== 'fruit' ? '#fff1d0' : '#231820'; g.fillText('×' + (v === 'jackpot' ? S?.jackpot || CONFIG.jackpot.base : v), 350, y + 2); }); g.lineWidth = 8; g.strokeStyle = '#160a10'; g.strokeRect(4, 4, 356, 564);
 }
-export const refreshJackpot = () => share.vault?.pay.redraw(g => payArt(g, 'vault'));
+/* The full-screen face. A huge painted front with a hole that fits the reel window. It starts so large that its hole is
+   wider than the picture, then closes in on the reels while the camera moves up. Sizes are on the plane z = FZ. */
+const FZ = .6, EYE = 1.9, HX = .35, HY = .232, sprite = new T.MeshBasicMaterial({ vertexColors: true });
+function face(type) {
+  const A = share[type]; if (A.face) return A.face; const L = A.L, G = new T.Group(), rays = new Builder({ grad: 0 }), b = new Builder(), bulbs = new Builder({ grad: 0, ph: 1 }), rect = (s, x, y) => { s.moveTo(-x, -y); s.lineTo(x, -y); s.lineTo(x, y); s.lineTo(-x, y); s.closePath(); return s; };
+  rays.shape(s => { rect(s, 6, 6); s.holes.push(rect(new T.Path(), HX, HY)); }, .004, 0, 0, 0, L.c);
+  for (let i = 0; i < 20; i++) { const a = i * Math.PI / 10, w = Math.PI / 20; rays.shape(s => { const near = q => Math.min((HX + .05) / Math.abs(Math.cos(q)), (HY + .05) / Math.abs(Math.sin(q))); for (const [k, q, r] of [[0, a, near(a)], [1, a, 7], [1, a + w, 7], [1, a + w, near(a + w)]]) s[k ? 'lineTo' : 'moveTo'](Math.cos(q) * r, Math.sin(q) * r); }, .004, 0, 0, .004, L.a); }
+  const ring = (B, x, y, t, z, d, c) => B.shape(s => { rect(s, x + t, y + t); s.holes.push(rect(new T.Path(), x, y)); }, d, 0, 0, z, c); ring(b, HX, HY, .012, .01, .03, C.gold); ring(b, HX + .012, HY + .012, .04, .01, .018, C.ink); ring(b, HX + .052, HY + .052, .012, .01, .03, L.b);
+  const n = 20, m = 13; for (let i = 0; i < n; i++) bulbs.sph(.011, -HX - .032 + i * (HX + .032) * 2 / n, HY + .032, .034, 0xffe9a8); for (let i = 0; i < m; i++) bulbs.sph(.011, HX + .032, HY + .032 - i * (HY + .032) * 2 / m, .034, 0xffe9a8); for (let i = 0; i < n; i++) bulbs.sph(.011, HX + .032 - i * (HX + .032) * 2 / n, -HY - .032, .034, 0xffe9a8); for (let i = 0; i < m; i++) bulbs.sph(.011, -HX - .032, -HY - .032 + i * (HY + .032) * 2 / m, .034, 0xffe9a8);
+  const lamps = new T.Mesh(bulbs.geometry(), sprite), sets = { tall: new T.Group(), wide: new T.Group() }, screens = []; G.add(new T.Mesh(rays.geometry(), sprite), new T.Mesh(b.geometry(), sprite), lamps);
+  const card = (set, map, w, h, x, y, glow = 1) => { const e = new Builder(); e.box(w + .024, h + .024, .016, 0, 0, 0, L.b); const f = new T.Mesh(e.geometry(), sprite), p = plane(w, h, map, { lit: false, glow }); f.position.set(x, y, .012); p.position.set(x, y, .024); sets[set].add(f, p); return p; };
+  A.col = texture(364, 572, g => payCol(g, type)); const sign = texture(512, 256, g => { g.fillStyle = L.bg; g.fillRect(0, 0, 512, 256); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = L.ink; SLOTS[type].name.split(' ').forEach((w, i, a) => fit(g, w, 256, 134 + (i - (a.length - 1) / 2) * 96, 460, 92, 'Shrikhand, Georgia')); });
+  sets.tall.userData.pay = card('tall', A.pay, .74, .347, 0, .505, .95); sets.wide.userData.pay = card('wide', A.col, .28, .44, -.562, -.09, .95); screens.push(card('tall', A.idle, .56, .105, 0, -.385, 1.1), card('wide', A.idle, .28, .0525, .562, -.15, 1.1)); card('wide', sign, .28, .14, .562, 0, .95);
+  G.add(sets.tall, sets.wide); G.position.set(0, WY, FZ); G.traverse(o => o.layers.enable(1)); return A.face = { G, lamps, sets, screens };
+}
+export function refreshSlots() { // upgrades can change the strips
+  for (const t in share) { const s = share[t]; s.reels = buildReels(t, mod); s.tex.forEach((x, i) => { paintReel(x.g, s.reels[i]); x.needsUpdate = true; }); s.pay.redraw(g => payArt(g, t)); s.col?.redraw(g => payCol(g, t)); }
+}
+export const refreshJackpot = () => { share.vault?.pay.redraw(g => payArt(g, 'vault')); share.vault?.col?.redraw(g => payCol(g, 'vault')); };
 export class Slot extends Game {
   constructor(o) {
     super({ id: 'slots', name: SLOTS[o.type].name, r: 1.35, vip: o.type === 'vault', ...o }); this.front = 1.05; const A = this.A = assets(o.type), G = this.group;
@@ -64,19 +84,33 @@ export class Slot extends Game {
   }
   line([[a, b], [c, d]]) { const L = Math.hypot(c - a, d - b), m = new T.Mesh(new T.BoxGeometry(L, .014, .004), new T.MeshBasicMaterial({ color: 0xffe04a })); m.position.set((a + c) / 2, WY + (b + d) / 2, .338); m.rotation.z = Math.atan2(d - b, c - a); m.visible = false; this.group.add(m); return m; }
   place(r) { const n = 20; r.m.map.offset.y = 1 - (((r.p % n) + n) % n + .5) / n; }
-  coinAt() { return this.world(0, .78, .45); }
-  view() { return { p: this.world(.03, 1.6, 1.6), l: this.world(.03, 1.44, .2), hw: .66, hh: .74 }; }
-  enter() { this.reel.forEach((r, i) => { r.m.map.source = this.src[i].source; r.m.map.needsUpdate = true; }); this.own ||= texture(512, 96, () => { }); this.scr.material.map = this.own; this.scr.material.needsUpdate = true; this.say(); super.enter(); this.say(); }
-  leave() { this.lines.forEach(l => l.visible = false); if (cells) cells.visible = false; this.scr.material.map = this.A.idle; }
+  coinAt() { return this.zoom > .5 ? this.world(0, WY - .1, .72) : this.world(0, .78, .45); }
+  // Straight at the reels. The picture is shifted, not the eye, so the hole in the face always lines up with the window.
+  view() {
+    const w = view.w, h = view.h, wide = w > h * 1.15, top = wide ? 10 : ui.hudB, room = h - top - ui.panelB, [cw, up, dn] = wide ? [1.42, .31, .32] : [.82, .7, .45], k = Math.min(w / cw, room / (up + dn));
+    if (this.face) { this.face.sets.wide.visible = wide; this.face.sets.tall.visible = !wide; } this.shift = h / 2 - (top + (room - (up + dn) * k) / 2 + up * k);
+    return { p: this.world(0, WY, EYE), l: this.world(0, WY, 0), fov: 2 * Math.atan(h / k / 2 / (EYE - FZ)) * 180 / Math.PI };
+  }
+  get full() { return true; }
+  // 0: standing in the casino, 1: only the machine. Driven by real time, so it keeps step with the camera.
+  zoomBy(dt) {
+    const f = this.face, inn = ui.game === this; if (!f || f.G.parent !== this.group) { this.face = null; this.zoom = 0; return; }
+    this.zoom = Math.max(0, Math.min(1, this.zoom + (inn ? dt / this.inSec : -dt / this.outSec))); const e = ease.io(this.zoom), s = 9 ** (1 - e); f.G.scale.set(s, s, 1);
+    if (inn && this.zoom === 1 && !this.alone) { this.alone = true; this.group.traverse(o => o.layers.enable(1)); camera.layers.set(1); } // nothing else is even drawn now
+    if (!inn && !this.zoom) { f.G.removeFromParent(); this.face = null; }
+  }
+  enter() { this.reel.forEach((r, i) => { r.m.map.source = this.src[i].source; r.m.map.needsUpdate = true; }); this.own ||= texture(512, 96, () => { }); this.scr.material.map = this.own; this.scr.material.needsUpdate = true; this.say(); const f = this.face = face(this.type); f.G.removeFromParent(); this.group.add(f.G); f.lamps.material = this.lights; f.screens.forEach(s => { s.material.map = this.own; s.material.needsUpdate = true; }); this.zoom ||= 0; this.inSec = 1.2; this.outSec = .95; f.G.scale.set(9, 9, 1); super.enter(); this.say(); }
+  leave() { this.alone = false; camera.layers.set(0); renderer.shadowMap.needsUpdate = true; this.lines.forEach(l => l.visible = false); if (cells) cells.visible = false; this.scr.material.map = this.A.idle; }
   say(b) { this.own.redraw(g => screen(g, this.A.L, money(this.bet), b || 'PULL')); }
   onBet() { this.say(); }
-  desc() { return { bet: this.betRow(), buttons: this.busy ? [] : [{ t: this.goLabel('Pull the lever'), go: () => this.spin(), main: true }] }; }
+  desc() { return { bet: this.betRow(), buttons: this.busy ? [] : [{ t: 'Spin', go: () => this.spin(), main: true }] }; }
   rules() {
     const d = SLOTS[this.type], w = mod('wild') && !d.pays.WWW ? { WWW: 100 } : {};
     return `<p>${d.blurb}</p><table>${Object.entries({ ...d.pays, ...w }).map(([k, v]) => `<tr><td>${[...k].map(s => SYMBOL_NAMES[s]).join(', ')}</td><td>${v === 'jackpot' ? S.jackpot + ' (growing)' : v}× ${d.lines > 1 ? 'line bet' : 'bet'}</td></tr>`).join('')}</table>` +
-      `<p>Payouts include your stake, so 1× is your money back.${d.lines > 1 ? ' Each of the five lines carries a fifth of the bet. A lone 7 pays when it sits on the middle reel of a line.' : ''}${this.type === 'vault' ? ` The jackpot multiplier grows by ${CONFIG.jackpot.step} with every slot spin you make in the casino.` : ''} One pull uses one action.</p>`;
+      `<p>Payouts include your stake, so 1× is your money back.${d.lines > 1 ? ' Each of the five lines carries a fifth of the bet. A lone 7 pays when it sits on the middle reel of a line.' : ''}${this.type === 'vault' ? ` The jackpot multiplier grows by ${CONFIG.jackpot.step} with every slot spin you make in the casino.` : ''}</p>`;
   }
-  tap(hit) { if (hit('lever') || hit('btn')) this.spin(); }
+  get board() { const s = this.face?.sets; return s && (s.wide.visible ? s.wide : s.tall).userData.pay; }
+  tap(hit, ray, on) { if (on('board')) return ui.open('rules'); if (hit('lever') || hit('btn')) this.spin(); }
   opts() { return { jackpot: S.jackpot, golden: S.event?.id === 'golden', lucky7: S.event?.id === 'lucky7', pair: mod('pair') }; }
   async spin() {
     if (this.busy) return; this.clamp(); const bet = this.bet; if (!this.take(bet)) { return; } this.lines.forEach(l => l.visible = false); if (cells) cells.visible = false; this.lights.set(1); this.refresh(); this.say('...');
@@ -94,7 +128,7 @@ export class Slot extends Game {
   // Frames round exactly the symbols that paid.
   ringCells(win, wins) {
     cells ||= (() => { const g = new T.Group(), tx = texture(96, 96, c => { c.lineJoin = 'round'; for (const [w, s] of [[18, '#160a10'], [9, '#ffe04a']]) { c.lineWidth = w; c.strokeStyle = s; c.strokeRect(12, 12, 72, 72); } }); for (let i = 0; i < 9; i++) { const m = plane(.2, .175, tx, { alpha: true, lit: false, glow: 1.4 }); m.position.set((i % 3 - 1) * .258, WY + (1 - Math.floor(i / 3)) * -.185, .334); g.add(m); } return g; })();
-    this.group.add(cells); cells.visible = true; const on = new Set();
+    this.group.add(cells); cells.traverse(o => o.layers.enable(1)); cells.visible = true; const on = new Set();
     for (const w of wins) { const row = LINES[w.line], syms = row.map((y, x) => win[x][y]), n = {}; syms.forEach(s => n[s] = (n[s] || 0) + 1); const lucky = /^Lucky/.test(w.combo), one = /first reel/.test(w.combo) ? 0 : /middle/.test(w.combo) ? 1 : -1; syms.forEach((s, x) => { if (lucky ? s === '7' : one >= 0 ? x === one : /^Two cherries/.test(w.combo) ? s === 'C' : /pair/.test(w.combo) ? n[s] > 1 || s === 'W' : true) on.add(row[x] * 3 + x); }); }
     cells.children.forEach((m, i) => { m.visible = on.has(i); });
   }
@@ -105,7 +139,7 @@ export class Slot extends Game {
     this.lights.set(sc.total > 1 ? 2 : 3); if (sc.total > 1) { this.twirl = 1; sfx('sting', [this.type, 0], at); this.player?.react(sc.total >= 8 ? 'big' : 'win', 2); } await wait(2.6); this.lights.set(0); this.demoing = false;
   }
   update(dt) {
-    this.lt += dt; const t = this.lt; this.twirl = Math.max(0, this.twirl - dt * .45); const k = this.twirl, m = this.top;
+    if (this.face) this.zoomBy(dt); this.lt += dt; const t = this.lt; this.twirl = Math.max(0, this.twirl - dt * .45); const k = this.twirl, m = this.top;
     if (m) { if (this.type === 'fruit') { m.rotation.z = Math.sin(t * 2.2) * (.08 + k * .3); m.scale.setScalar(1 + k * .25 * Math.abs(Math.sin(t * 9))); } else m.rotation.z = this.type === 'comet' ? t * .5 + k * k * 9 : Math.sin(t * .4) * .5 + k * k * 12; }
     for (let i = 0; i < 3; i++) { const b = this.blur[i], v = Math.min(1, this.spd[i] / 16); b.visible = v > .12; if (b.visible) { b.material.opacity = v * .8; b.material.map.offset.y = t * 3 % 1; } this.spd[i] *= Math.pow(.001, dt); }
     this.payS.material.color.setScalar(.85 + (settings.flash ? .16 * Math.sin(t * 1.8) + k * .5 * Math.abs(Math.sin(t * 6)) : .1));

@@ -21,10 +21,10 @@ export function chase(mode = 0) {
 }
 export const fx = {
   init(scene, tex) {
-    const im = (g, m, n) => { const i = new T.InstancedMesh(g, m, n); i.frustumCulled = false; d.scale.setScalar(0); d.updateMatrix(); for (let k = 0; k < n; k++) i.setMatrixAt(k, d.matrix); scene.add(i); return i; };
+    const im = (g, m, n) => { const i = new T.InstancedMesh(g, m, n); i.layers.enable(1); i.frustumCulled = false; d.scale.setScalar(0); d.updateMatrix(); for (let k = 0; k < n; k++) i.setMatrixAt(k, d.matrix); scene.add(i); return i; };
     inst = im(new T.CylinderGeometry(.032, .032, .009, 14), toon({ color: 0xffc83d, emissive: 0x6a3a00 }), N); for (let i = 0; i < N; i++) coinsA.push({ life: 0 });
     bits = im(new T.BoxGeometry(.05, .032, .003), new T.MeshBasicMaterial(), M); for (let i = 0; i < M; i++) { bitsA.push({ life: 0 }); bits.setColorAt(i, col.set(0xffffff)); }
-    for (let i = 0; i < 8; i++) { const s = glow(tex, 0xffffff, 1, 0); s.visible = false; scene.add(s); flares.push({ s, life: 0 }); }
+    for (let i = 0; i < 8; i++) { const s = glow(tex, 0xffffff, 1, 0); s.visible = false; s.layers.enable(1); scene.add(s); flares.push({ s, life: 0 }); }
     const p = new Float32Array(180 * 3); for (let i = 0; i < 180; i++) { p[i * 3] = Math.random() * 44 - 21; p[i * 3 + 1] = .6 + Math.random() * 3.4; p[i * 3 + 2] = Math.random() * 30 - 11; }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); dust = new T.Points(g, new T.PointsMaterial({ map: tex, color: 0xffc878, size: .05, transparent: true, opacity: .55, depthWrite: false, blending: T.AdditiveBlending })); dust.frustumCulled = false; scene.add(dust);
   },

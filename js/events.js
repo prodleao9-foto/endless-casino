@@ -1,7 +1,7 @@
 // Level-long events. `when(state)` decides eligibility; the flags are read by the games.
 export const EVENTS = {
   vip:      { name: 'VIP Night', desc: 'Wins in the VIP room pay 10% more profit tonight.', when: () => true },
-  blackout: { name: 'Blackout', desc: 'Two games have lost power. They come back once you have used {blackout} actions.', when: () => true },
+  blackout: { name: 'Blackout', desc: 'Two games have lost power. They come back after {blackout} seconds.', when: () => true },
   golden:   { name: 'Golden Night', desc: 'Three of a kind pays half as much again on every slot machine.', when: () => true },
   private:  { name: 'Private Table', desc: 'The Private Table in the office pays five times your stake tonight instead of four.', when: () => true },
   market:   { name: 'Black Market', desc: 'There are rare upgrades in the case on the office desk.', when: () => true },

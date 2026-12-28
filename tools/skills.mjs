@@ -9,10 +9,10 @@ function run(buffer) {
   st.newRun();
   for (let g = 0; g < 5e4; g++) {
     const S = st.S;
-    if (S.money >= S.quota * (1 + buffer) || S.level === 1 && S.money >= S.quota || S.actions <= 0 && S.money >= S.quota) { st.payQuota(); st.takeOffer(S.offer.sort((a, b) => pref.indexOf(b) - pref.indexOf(a))[0]); continue; }
+    if (S.money >= S.quota * (1 + buffer) || S.level === 1 && S.money >= S.quota || S.left <= 0 && S.money >= S.quota) { st.payQuota(); st.takeOffer(S.offer.sort((a, b) => pref.indexOf(b) - pref.indexOf(a))[0]); continue; }
     if (st.isBust()) break;
     const b = Math.floor(Math.min(S.money, st.maxBet('roulette'), Math.max(5, Math.ceil((S.quota * (1 + buffer) - S.money) / 5) * 5)) / 5) * 5; if (st.canPlay('roulette', b)) break;
-    st.stake('roulette', b); st.settle(st.reckon('roulette', b, R.scoreRoulette({ red: b }, R.rnd(37), st.mod).gross));
+    st.stake('roulette', b); st.passTime(9); st.settle(st.reckon('roulette', b, R.scoreRoulette({ red: b }, R.rnd(37), st.mod).gross));
   }
   return st.S.level;
 }

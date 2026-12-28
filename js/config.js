@@ -1,7 +1,8 @@
 // Every balance number lives here. Change values freely; nothing else needs touching.
 export const CONFIG = {
   startMoney: 500,
-  actionsPerLevel: 20,
+  levelSeconds: 180,           // time to reach each quota; stands still while a menu is open
+  wheelSeconds: 15,            // what the gold wedge on the Wheel of Fortune adds
   minBet: 5,
   // Quotas for the opening levels. After the table runs out the curve below takes over for ever.
   quotaTable: [500, 750, 1200, 1800, 2500],
@@ -17,7 +18,7 @@ export const CONFIG = {
   highLowFactor: 0.97,         // share of fair odds paid per High or Low call
   highLowMaxSteps: 10,
   gauntlet: { calls: 4, pays: 4, eventPays: 5 }, // the Private Table; eventPays on Private Table nights
-  blackoutActions: 6,
+  blackoutSeconds: 60,
   skillPointsPerQuota: 1,      // skill costs and effects are in js/skills.js
   jackpot: { base: 150, step: 3 }, // Vault jackpot multiplier, grows with every slot spin
 };

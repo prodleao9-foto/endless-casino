@@ -23,9 +23,9 @@ Then open http://localhost:8000. There is no build step and nothing to install. 
 
 | File | What it does |
 |---|---|
-| js/config.js | Every balance number: quotas, actions, limits, house credit |
+| js/config.js | Every balance number: quotas, seconds per level, limits, house credit |
 | js/rules.js | Pure game maths, no graphics |
-| js/state.js | The run: money, quota, actions, bonuses, saving, records |
+| js/state.js | The run: money, quota, clock, bonuses, saving, records |
 | js/upgrades.js | Upgrades as data. `fx` keys are read through `mod(key)` |
 | js/skills.js | The permanent skill tree as data: branches, costs, prerequisites, effects |
 | js/tree.js | The skill tree screen |
@@ -71,6 +71,8 @@ Then open http://localhost:8000. There is no build step and nothing to install. 
 
 ## Design decisions worth knowing
 
+- **Three minutes a level** (`levelSeconds`) replaces the brief's limited actions. The clock runs while walking and playing and stops while a menu is open. A round started in time is played out. With the quota in hand at zero, you can still walk to the cashier, but not bet.
+- **Slot machines fill the screen.** A painted front closes in around the reels, then the camera draws only that machine (three.js layer 1).
 - **Celebrations follow real profit.** A returned bet is never dressed up as a win, and reels stop at a fixed pace: no slow last reel, no near-miss hints.
 - **Occupied machines** play themselves with the real reels and rules. It is only for show.
 - **Flashing lights** off in Settings keeps every bulb steady and turns off the impact effect.
@@ -80,5 +82,5 @@ Then open http://localhost:8000. There is no build step and nothing to install. 
 - **House credit** (65% of the next quota, paid after each quota) is an addition to the brief. Without it, most simulated runs ended at level 2.
 - **Level 1 can be paid at once**, since the $500 start equals the $500 quota.
 - Past level 8, table limits and house credit shrink slightly each level, so strong upgrade sets do not run away.
-- Results are saved before the animation plays, so reloading cannot undo a loss. Reloading in the middle of a blackjack or High or Low round returns the stake but not the action.
+- Results are saved before the animation plays, so reloading cannot undo a loss. Reloading in the middle of a blackjack or High or Low round returns the stake but not the time.
 - Saves and skills live in the browser's local storage, on one device.

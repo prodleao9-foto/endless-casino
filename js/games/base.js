@@ -1,6 +1,6 @@
 // What every game shares: a station you walk up to, a bet, a settle step and a control strip.
 import * as T from '../three.js';
-import { S, stake, reckon, hold, settle, maxBet, blocked, canPlay, isFree, money, CONFIG } from '../state.js';
+import { S, stake, reckon, hold, settle, maxBet, blocked, canPlay, money, CONFIG } from '../state.js';
 import { ui } from '../ui.js';
 import { sfx } from '../audio.js';
 import { fx } from '../fx.js';
@@ -24,8 +24,7 @@ export class Game {
   refresh() { if (ui.game === this) ui.panel(this); }
   betRow() { return { value: this.bet, max: Math.max(5, Math.min(this.cap(), Math.floor(S.money / 5) * 5)), cap: this.cap(), set: v => { this.bet = v; this.clamp(); this.result = null; sfx('chip'); this.onBet?.(); this.refresh(); } }; }
   step(dir) { const b = this.betRow(), l = STEPS.filter(s => s < b.max).concat(b.max); const n = dir > 0 ? l.find(s => s > this.bet) : l.filter(s => s < this.bet).pop(); if (n) b.set(n); }
-  goLabel(verb, amt = this.bet) { const f = isFree(this.id); return f ? `${verb} (free: ${f})` : verb; }
-  take(amt, pending) { const no = canPlay(this.id, amt); if (no) { ui.toast(no); return false; } this.result = null; this.busy = true; this.free = stake(this.id, amt, pending); return true; }
+  take(amt, pending) { const no = canPlay(this.id, amt); if (no) { ui.toast(no); return false; } this.result = null; this.busy = true; stake(this.id, amt, pending); return true; }
   lock(staked, gross) { const r = reckon(this.id, staked, gross, { vip: this.vip }); hold(r); return r; }
   // Pay out, celebrate in proportion, and print the sum.
   pay(r, lines, o = {}) {
