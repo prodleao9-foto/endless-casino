@@ -7,10 +7,10 @@ import { fx } from '../fx.js';
 import { tween, ease } from '../build.js';
 export const STEPS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1e6, 2.5e6, 5e6, 1e7, 1e8, 1e9];
 export class Game {
-  constructor(o) { Object.assign(this, { bet: 25, need: null, boost: 1, vip: false, r: 1.9 }, o); this.group = new T.Group(); this.group.position.set(o.x, 0, o.z); this.group.rotation.y = o.ry || 0; this.busy = false; this.result = null; this.front = 1.4; }
+  constructor(o) { Object.assign(this, { bet: 25, boost: 1, vip: false, r: 1.9 }, o); this.group = new T.Group(); this.group.position.set(o.x, 0, o.z); this.group.rotation.y = o.ry || 0; this.busy = false; this.result = null; this.front = 1.4; }
   world(x, y, z) { return this.group.localToWorld(new T.Vector3(x, y, z)); }
   get spot() { return this._spot ||= (this.group.updateMatrixWorld(true), this.world(0, 0, this.front)); }
-  why() { return this.taken ? 'This one is taken' : blocked(this.id, this.need); }
+  why() { return this.taken ? 'This one is taken' : blocked(this.id); }
   prompt() { return 'Play ' + this.name; }
   cap() { return maxBet(this.id, this.boost); }
   clamp() { const c = Math.min(this.cap(), S.money); this.bet = Math.max(CONFIG.minBet, Math.min(this.bet, Math.floor(c / 5) * 5)); }

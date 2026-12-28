@@ -49,7 +49,7 @@ export function refreshSlots() { // upgrades can change the strips
 export const refreshJackpot = () => share.vault?.pay.redraw(g => payArt(g, 'vault'));
 export class Slot extends Game {
   constructor(o) {
-    super({ id: 'slots', name: SLOTS[o.type].name, need: o.type === 'vault' ? null : o.type, r: 1.35, vip: o.type === 'vault', ...o }); this.front = 1.05; const A = this.A = assets(o.type), G = this.group;
+    super({ id: 'slots', name: SLOTS[o.type].name, r: 1.35, vip: o.type === 'vault', ...o }); this.front = 1.05; const A = this.A = assets(o.type), G = this.group;
     const cab = new T.Mesh(A.cab, MAT.paint); cab.castShadow = cab.receiveShadow = true; G.add(cab, new T.Mesh(A.ba, bulbA), new T.Mesh(A.bb, bulbB));
     this.reel = A.tex.map((t, i) => { const m = new T.MeshBasicMaterial({ map: t.clone(), color: 0xd8d0c4 }); m.map.needsUpdate = true; const r = new T.Mesh(reelGeo(20), m); r.position.set((i - 1) * .258, WY, 0); G.add(r); return { m, p: [3, 9, 15][i] + (o.x * 7 + o.z * 3 | 0) }; });
     this.src = A.tex; this.reel.forEach(r => this.place(r));

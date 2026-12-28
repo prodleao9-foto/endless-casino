@@ -14,13 +14,11 @@ export const CONFIG = {
   tighten: { from: 8, table: 0.08, credit: 0.05 }, // past this level limits and credit shrink a little each time
   eventChance: 0.55,           // chance that a level (from 2 on) has an event
   shopPrice: { common: 0.10, uncommon: 0.16, rare: 0.26 }, // share of the quota
-  unlocks: {                   // level at which each thing opens
-    fruit: 1, roulette: 1, blackjack: 1, highlow: 1,
-    neon: 2, wheel: 2, comet: 3, vip: 4, office: 6,
-  },
   highLowFactor: 0.97,         // share of fair odds paid per High or Low call
   highLowMaxSteps: 10,
-  gauntlet: { calls: 4, pays: 5 },
+  gauntlet: { calls: 4, pays: 4, eventPays: 5 }, // the Private Table; eventPays on Private Table nights
+  blackoutActions: 6,
+  skillPointsPerQuota: 1,      // skill costs and effects are in js/skills.js
   jackpot: { base: 150, step: 3 }, // Vault jackpot multiplier, grows with every slot spin
 };
 export const nice = v => { // round to a tidy money figure

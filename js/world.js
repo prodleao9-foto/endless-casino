@@ -4,7 +4,7 @@ import { Builder, C, MAT, plane, toon, texture, tween, ease } from './build.js';
 import { makeTextures, neonTex, poster, paintPlaque, icon, fit } from './art.js';
 import { glow, bulbA, bulbB } from './fx.js';
 import { person, setShade } from './people.js';
-import { S, vipOpen, officeOpen, money, priceOf, mod, settings } from './state.js';
+import { S, vipOpen, officeOpen, money, priceOf, mod, settings, eventDesc } from './state.js';
 import { EVENTS } from './events.js';
 import { byId } from './upgrades.js';
 import { sfx } from './audio.js';
@@ -128,7 +128,7 @@ export function buildWorld(scene) {
 }
 function paintEvent(g) {
   const e = S?.event && EVENTS[S.event.id]; g.fillStyle = '#5a0f26'; g.fillRect(0, 0, 512, 640); g.lineWidth = 12; g.strokeStyle = '#e0a02f'; g.strokeRect(16, 16, 480, 608); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffcf45'; fit(g, 'Tonight', 256, 92, 420, 88, 'Shrikhand, Georgia'); g.fillStyle = '#fff1d0'; fit(g, e ? e.name : 'House rules', 256, 200, 420, 70, '"Bowlby One", Impact');
-  g.font = '44px "Barlow Condensed", Arial Narrow'; let line = '', y = 300; const t = e ? e.desc : 'No special event on this level. Pay your quota at the cashier whenever you are ready.'; for (const w of (t + ' \n').split(' ')) { if (w === '\n' || g.measureText(line + w).width > 410) { g.fillText(line, 256, y); y += 50; line = ''; } line += w + ' '; }
+  g.font = '44px "Barlow Condensed", Arial Narrow'; let line = '', y = 300; const t = e ? eventDesc(S.event.id) : 'No special event on this level. Pay your quota at the cashier whenever you are ready.'; for (const w of (t + ' \n').split(' ')) { if (w === '\n' || g.measureText(line + w).width > 410) { g.fillText(line, 256, y); y += 50; line = ''; } line += w + ' '; }
 }
 export function refreshWorld(quiet) {
   if (!S) { world.doors.vip.set(true, true); return; }

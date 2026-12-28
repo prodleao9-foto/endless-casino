@@ -16,16 +16,19 @@ Then open http://localhost:8000. There is no build step and nothing to install. 
 ## Check the balance
 
     node tools/math.mjs   # exact slot returns, blackjack and High or Low odds, wheel average
+    node tools/skills.mjs # the same bots with no, half and all permanent skills
     node tools/sim.mjs    # thousands of simulated runs with simple betting strategies
 
 ## Where things are
 
 | File | What it does |
 |---|---|
-| js/config.js | Every balance number: quotas, actions, limits, house credit, unlock levels |
+| js/config.js | Every balance number: quotas, actions, limits, house credit |
 | js/rules.js | Pure game maths, no graphics |
 | js/state.js | The run: money, quota, actions, bonuses, saving, records |
 | js/upgrades.js | Upgrades as data. `fx` keys are read through `mod(key)` |
+| js/skills.js | The permanent skill tree as data: branches, costs, prerequisites, effects |
+| js/tree.js | The skill tree screen |
 | js/events.js | Level events |
 | js/world.js | Rooms, furniture, lights, doors, guests, decor by level |
 | js/people.js | Characters and their animation |
@@ -42,7 +45,7 @@ Then open http://localhost:8000. There is no build step and nothing to install. 
 
 1. Put its odds and scoring in js/rules.js.
 2. Make js/games/yourgame.js with a class extending `Game`. Provide `view()`, `desc()`, `rules()` and the play action. In the action, call `take(bet)`, then `lock(staked, gross)` as soon as the result is known, animate, then `pay(result, lines)`.
-3. Add its id to `GAMES` and `GAME_NAMES` in js/events.js, and its opening level to `unlocks` in js/config.js.
+3. Add its id to `GAMES` and `GAME_NAMES` in js/events.js.
 4. Place it in `furnish()` in js/main.js, with a `block(...)` so players cannot walk through it.
 5. Add upgrades for it in js/upgrades.js if wanted.
 
@@ -50,6 +53,8 @@ Then open http://localhost:8000. There is no build step and nothing to install. 
 
 - All nine areas, touch and keyboard controls, menus, settings, saving, records, BANKRUPT screen
 - Slots (four machines), Roulette, Blackjack, High or Low, Wheel of Fortune
+- Permanent skill tree: 24 skills in four branches, one point per quota, kept across runs
+- Every room and game open from level 1
 - Endless quotas, 29 upgrades, shop, all seven events, decor that grows with level
 
 ## Not done
@@ -61,8 +66,11 @@ Then open http://localhost:8000. There is no build step and nothing to install. 
 
 ## Design decisions worth knowing
 
+- **Skills add to upgrades** through the same `mod(key)`, so a game never needs to know which one gave a bonus. They are small on purpose: the full tree costs 40 points.
+- **Private Table** is open every level, once per level, at 4 to 1 back. On Private Table nights it pays 5.
+- **Inspections** are the only thing that closes a room.
 - **House credit** (65% of the next quota, paid after each quota) is an addition to the brief. Without it, most simulated runs ended at level 2.
 - **Level 1 can be paid at once**, since the $500 start equals the $500 quota.
 - Past level 8, table limits and house credit shrink slightly each level, so strong upgrade sets do not run away.
 - Results are saved before the animation plays, so reloading cannot undo a loss. Reloading in the middle of a blackjack or High or Low round returns the stake but not the action.
-- Saves live in the browser's local storage, on one device.
+- Saves and skills live in the browser's local storage, on one device.

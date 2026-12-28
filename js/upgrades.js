@@ -11,7 +11,7 @@ export const UPGRADES = [
   { id: 'insure', name: 'Insurance Policy', icon: 'umbrella', rar: 'uncommon', max: 2, game: 'All', fx: { insure: 1 }, desc: 'Your first losing bet each level comes back, up to 20% of the quota.' },
   { id: 'variety', name: 'Variety Act', icon: 'mask', rar: 'uncommon', max: 1, game: 'All', fx: { variety: 1 }, desc: 'Your first play of each different game every level costs no action.' },
   { id: 'broker', name: 'Quiet Broker', icon: 'case', rar: 'common', max: 2, game: 'Shop', fx: { shopCut: .25 }, desc: 'Shop and black market prices drop 25%.' },
-  { id: 'vip', name: 'Gold Key', icon: 'key', rar: 'uncommon', max: 1, game: 'VIP', fx: { vip: 1 }, desc: 'The VIP room is always open to you, at any level.' },
+  { id: 'vip', name: 'Gold Key', icon: 'key', rar: 'uncommon', max: 1, game: 'VIP', fx: { vip: 1, vipProfit: .06 }, desc: 'Wins in the VIP room earn 6% more profit, and inspections never close it to you.' },
   { id: 'coin', name: 'Loose Coin Return', icon: 'slot', rar: 'common', max: 3, game: 'Slots', fx: { slotRefund: .12 }, desc: 'Losing slot spins give back 12% of the bet.' },
   { id: 'wild', name: 'Comet Dust', icon: 'comet', rar: 'rare', max: 2, game: 'Slots', fx: { wild: 1 }, desc: 'One common symbol on every reel becomes a wild comet.' },
   { id: 'sevens', name: 'Extra Sevens', icon: 'seven', rar: 'uncommon', max: 2, game: 'Slots', fx: { sevens: 1 }, desc: 'One common symbol on every reel becomes a seven.' },

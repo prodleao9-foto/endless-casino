@@ -4,7 +4,7 @@ import { buildWorld, world, refreshWorld, paintQuota, block } from './world.js';
 import { tick, tween, wait, ease } from './build.js';
 import { fx } from './fx.js';
 import { player as P, move, turn, spawn, go, cam, rig } from './player.js';
-import { S, on, save, newRun, continueRun, leaveRun, settings, officeOpen, vipOpen, isBust, endReason, money, hasSave } from './state.js';
+import { S, on, save, newRun, continueRun, leaveRun, settings, officeOpen, vipOpen, isBust, endReason, money, hasSave, eventDesc } from './state.js';
 import { EVENTS } from './events.js';
 import { ui, touch } from './ui.js';
 import { startAudio, sfx } from './audio.js';
@@ -45,9 +45,9 @@ Object.assign(ui.hooks, {
   paid: async () => { const b = world.bills.children; for (let i = 0; i < b.length; i++) { b[i].visible = true; if (i % 2 === 0) sfx('cash'); await wait(.07); } await wait(.5); b.forEach(x => x.visible = false); },
   levelUp: c => { refreshWorld(); ui.snap(); ui.burst('LEVEL ' + S.level, 'Quota ' + money(S.quota), 'big'); setTimeout(() => ui.toast(`House credit: ${money(c)}`), 900); setTimeout(announce, 3400); if (P.wasLocked) lock(); },
 });
-function announce() { if (S?.event && mode !== 'menu') { const e = EVENTS[S.event.id]; ui.burst(e.name.toUpperCase(), '', 'win'); ui.toast(e.desc); sfx(S.event.id === 'blackout' ? 'power' : 'bell'); } }
+function announce() { if (S?.event && mode !== 'menu') { const e = EVENTS[S.event.id]; ui.burst(e.name.toUpperCase(), '', 'win'); ui.toast(eventDesc(S.event.id)); sfx(S.event.id === 'blackout' ? 'power' : 'bell'); } }
 function toMenu() { hush(0); setMode('menu'); ui.menu(); refreshWorld(true); go('station', t => { const a = t * .045; return { p: new T.Vector3(Math.sin(a) * 6.5, 3.1 + Math.sin(a * 1.7) * .5, 7.2 + Math.cos(a) * 2.6), l: new T.Vector3(Math.sin(a * .6) * -2.5, 1.55, -5), fov: view.portrait ? 74 : 56 }; }, 1.4); }
-on('change', () => { ui.hud(); paintQuota(); }); on('level', () => refreshWorld());
+on('change', () => { ui.hud(); paintQuota(); }); on('level', () => refreshWorld()); on('skills', () => S && refreshWorld(true)); on('rescue', t => setTimeout(() => ui.toast(t), 1500));
 
 /* ---- input ---- */
 const cv = $('view'), ray = new T.Raycaster(), v2 = new T.Vector2(); let drag = null, stickId = null, lookId = null, org;
