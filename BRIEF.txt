@@ -1,0 +1,317 @@
+GAME DEVELOPMENT PROMPT — ENDLESS MAFIA CASINO
+
+Game Overview
+
+Create an original, first-person, single-player endless gambling roguelike simulator set inside a 1970s mafia-owned casino.
+
+The main objective is to earn enough fictional money through different casino games to pay an increasingly expensive quota at the end of each level.
+
+The game has no final level, campaign ending, or maximum progression limit. Players attempt to survive as many levels as possible, improve their strategies, unlock new opportunities, and beat their personal records.
+
+For now, do not develop a storyline, named characters, dialogue, or introductory cutscenes.
+
+Art Direction
+
+Use a hand-drawn, cel-shaded graphic-novel art style inspired by the provided reference image.
+
+The entire casino should be a fully explorable 3D environment with:
+
+* Thick black outlines.
+* Hand-painted textures.
+* Stylized characters and objects.
+* Smooth modern animations.
+* Cinematic lighting and shadows.
+* Rich, saturated colors.
+* Comic-book-inspired visual effects.
+* Original illustrated casino advertisements and signage.
+
+The environment should resemble an interactive 1970s mafia graphic novel.
+
+Do not use pixel art, PS1 graphical effects, or photorealistic graphics.
+
+Casino Environment
+
+Create a luxurious, atmospheric casino containing:
+
+* Main entrance.
+* Reception.
+* Slot machine floor.
+* Gambling tables.
+* Cashier station.
+* Bar and lounge.
+* VIP gambling room.
+* Private office.
+* Upgrade shop.
+
+Use burgundy carpets, golden decorations, dark wooden walls, green velvet tables, leather furniture, chandeliers, colorful neon signs, and vintage casino equipment.
+
+Populate the casino with animated NPC customers, dealers, bartenders, and security guards.
+
+NPCs should have natural idle animations and contribute to the casino’s atmosphere.
+
+First-Person Controller
+
+Implement:
+
+* WASD movement.
+* Mouse camera control.
+* E to interact.
+* Escape to leave an interaction or pause.
+* Smooth walking animations.
+* Subtle camera movement.
+* Adjustable mouse sensitivity.
+
+Players should physically approach gambling machines and tables to interact with them.
+
+When interacting, smoothly transition the camera into a suitable playing position without loading a separate environment.
+
+Casino Games
+
+Slot Machines
+
+Develop multiple unique slot machines featuring:
+
+* Mechanical levers.
+* Physical buttons.
+* Spinning reels.
+* Colorful original symbols.
+* Different payout combinations.
+* Jackpot systems.
+* Animated coin payouts.
+* Distinct machine designs and rules.
+
+Roulette
+
+Develop a functional roulette table with an animated spinning wheel, physical roulette ball, betting chips, and multiple betting options.
+
+Blackjack
+
+Create a blackjack table with an animated dealer, physical cards, and functional Hit, Stand, Double Down, and Split options.
+
+Craps
+
+Create a dice table featuring physical dice rolls, animated chips, and clearly explained betting options.
+
+Video Poker
+
+Create a vintage poker machine where players receive five cards, choose which cards to hold, and replace the remaining cards.
+
+Baccarat
+
+Create a physical card table with animated dealing and Player, Banker, and Tie betting options.
+
+Wheel of Fortune
+
+Create a large mechanical wheel containing colorful reward sections and multipliers, featuring smooth spinning animations and a physical pointer.
+
+High or Low
+
+Create a card game where players predict whether the next card will be higher or lower.
+
+Keno
+
+Create a numbered-ball gambling machine where players select numbers before the randomized draw.
+
+Sic Bo
+
+Create a physical three-dice gambling machine with a transparent dome and multiple betting combinations.
+
+Mechanical Horse Racing
+
+Create a miniature mechanical horse racing attraction featuring six uniquely colored horses.
+
+Players choose a horse before watching a fully animated race with starting gates, moving horses, and a finishing line.
+
+Pachinko
+
+Create a colorful mechanical pachinko machine featuring metal balls, physical obstacles, pegs, and reward pockets.
+
+Every game must have unique animations, sound effects, clearly displayed rules, and transparent payout calculations.
+
+Money System
+
+The player starts every new run with $500 in fictional money.
+
+Money is shared between all casino games and can be used to:
+
+* Place bets.
+* Purchase upgrades.
+* Pay quotas.
+* Access special casino opportunities.
+
+Remaining money carries forward after every completed quota.
+
+All gambling must use fictional currency exclusively, without real-money deposits, withdrawals, or purchases of gambling currency.
+
+Endless Quota System
+
+Every level introduces a higher financial quota.
+
+Example progression:
+
+* Level 1: $500
+* Level 2: $750
+* Level 3: $1,200
+* Level 4: $1,800
+* Level 5: $2,500
+* Level 10: $15,000
+
+These values are provisional and must remain adjustable.
+
+Use scalable quota generation rather than hardcoding a fixed number of levels.
+
+Give players a limited number of gambling actions per level instead of a real-time countdown.
+
+Players can explore freely without losing time or actions.
+
+Once the player earns enough money, they can pay the quota at the cashier station and advance immediately.
+
+Upgrade System
+
+Introduce randomized upgrades between levels.
+
+Show three randomized upgrades and allow the player to choose one.
+
+Possible upgrades include:
+
+* Additional gambling actions.
+* Special slot symbols.
+* Reduced machine costs.
+* Modified payout combinations.
+* Exclusive machine access.
+* Additional starting money for the next level.
+* Conditional refunds.
+* Game-specific rule modifiers.
+
+Upgrades should create strategic combinations and different playstyles.
+
+All effects must be clearly displayed before selection.
+
+Casino Progression
+
+As players reach higher levels, gradually introduce:
+
+* New slot machines.
+* New casino games.
+* VIP areas.
+* Exclusive upgrades.
+* New visual decorations.
+* Special machines.
+* Randomized casino modifiers.
+
+The casino should become increasingly extravagant as the player progresses.
+
+Random Events
+
+Add occasional events that change gameplay conditions:
+
+* VIP Night: Exclusive machines become accessible.
+* Blackout: Certain machines temporarily become unavailable.
+* Golden Night: Special machine combinations become available.
+* Private Table: A unique gambling challenge opens.
+* Black Market: Rare upgrades become available.
+* Inspection: Certain casino areas become restricted.
+* Lucky Seven: Seven symbols receive a special gameplay effect.
+
+Events should provide variety without constantly interrupting gameplay.
+
+User Interface
+
+Keep the interface clean and immersive.
+
+The main HUD should show:
+
+* Current money.
+* Current quota.
+* Current level.
+* Remaining actions.
+
+Display contextual controls when interacting with machines or tables.
+
+Use physical screens, machine displays, signs, cash, cards, and chips instead of unnecessary floating interface elements.
+
+Animations
+
+Prioritize physical, satisfying interactions:
+
+* Pulling slot machine levers.
+* Pressing mechanical buttons.
+* Spinning reels.
+* Falling coins.
+* Counting money.
+* Rolling dice.
+* Dealing and flipping cards.
+* Moving roulette balls.
+* Spinning prize wheels.
+* Moving miniature horses.
+* Opening VIP doors.
+
+Use brief comic-book-style effects for important gameplay moments.
+
+Sound Design
+
+Create an atmospheric 1970s casino soundscape featuring:
+
+* Original jazz and funk instrumentals.
+* Background conversations.
+* Mechanical slot machine sounds.
+* Falling coins.
+* Roulette wheel sounds.
+* Card shuffling.
+* Dice impacts.
+* Footsteps.
+* Cash register sounds.
+* Casino bells.
+
+Include adjustable music, sound-effect, ambient audio, and flashing-light settings.
+
+Failure System
+
+A run ends when the player goes bankrupt or exhausts their available gambling actions without enough money to pay the quota.
+
+Display a stylish BANKRUPT screen showing:
+
+* Highest level reached.
+* Total money earned.
+* Largest payout.
+* Quotas completed.
+* Games played.
+* Run duration.
+* Personal best.
+
+Include Restart and Main Menu buttons.
+
+Do not include death animations or story-related punishments yet.
+
+Save System
+
+Allow players to save and continue their current endless run, preserving their balance, level, quota, upgrades, remaining actions, and unlocked casino features.
+
+Main Menu
+
+Create a cinematic main menu featuring a slowly moving camera overlooking the casino.
+
+Menu options:
+
+* New Run
+* Continue
+* Personal Records
+* How to Play
+* Settings
+* Quit
+
+Leave the official game title undecided for now.
+
+Development Priorities
+
+Build the game using modular systems so future content can be added without rebuilding existing mechanics.
+
+Develop the first-person controller, casino environment, money system, endless quota progression, and functional gambling interactions first.
+
+Prioritize five initial games: Slot Machines, Roulette, Blackjack, High or Low, and Wheel of Fortune. Integrate the remaining games once the foundation is stable.
+
+Do not rush or create unfinished placeholder mechanics across every system.
+
+The objective is to build a visually distinctive, immersive, strategic, and highly replayable casino roguelike simulator with a consistent 1970s hand-drawn mafia aesthetic.
+
+Keep the narrative completely separate for now so a storyline can be introduced later.

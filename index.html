@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Endless Casino (working title)</title>
+<meta name="claude:search" content="A first-person 3D casino roguelike game in a hand-inked 1970s graphic-novel style. The player walks a mob-era casino and plays slot machines, roulette, blackjack, High or Low and a Wheel of Fortune with fictional money to pay a rising quota each level, picking upgrades between levels. Endless single-player browser game with touch and keyboard controls, saves, records and settings.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Barlow+Condensed:wght@500;600;700&family=Bowlby+One&family=Limelight&family=Monoton&family=Shrikhand&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="load">
+<div id="loading"><p>Opening the doors</p><small id="loadText">Fetching the paint</small></div>
+<canvas id="view" aria-label="The casino, seen in first person"></canvas>
+<div id="hud">
+  <div class="cell cash"><small>Money</small><b id="hMoney">$0</b></div>
+  <div class="cell"><small>Quota</small><b id="hQuota">$0</b></div>
+  <div class="cell"><small>Level</small><b id="hLevel">1</b></div>
+  <div class="cell"><small>Actions</small><b id="hActs">0</b></div>
+  <button id="bPause" aria-label="Pause"><span></span><span></span></button>
+</div>
+<div id="dot"></div>
+<button id="prompt" hidden><kbd>E</kbd><span id="pText"></span></button>
+<div id="stick"><i></i></div>
+<div id="hint" role="status"></div>
+<div id="toast" role="status"></div>
+<div id="bursts"></div>
+<div id="panel" hidden></div>
+<nav id="menu">
+  <button data-go="cont" id="mCont" hidden>Continue<small></small></button>
+  <button data-go="new">New run</button>
+  <button data-go="view" data-v="records">Personal records</button>
+  <button data-go="view" data-v="help">How to play</button>
+  <button data-go="view" data-v="settings">Settings</button>
+  <button data-go="view" data-v="quit">Quit</button>
+  <p>Play money only. Nothing here can be bought or cashed out.</p>
+</nav>
+<div id="modal" hidden></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

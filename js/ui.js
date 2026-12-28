@@ -1,0 +1,89 @@
+// Everything printed on the screen: HUD, control strip, cards, menus. All text goes in through esc() or numbers.
+import { S, money, settings, saveSettings, records, hasSave, mod, payQuota, takeOffer, nextCredit, priceOf, buy, isBust, endReason, endRun, CONFIG } from './state.js';
+import { quotaFor } from './config.js';
+import { byId, UPGRADES } from './upgrades.js';
+import { EVENTS, GAME_NAMES } from './events.js';
+import { icon } from './art.js';
+import { sfx, levels } from './audio.js';
+import { hush } from './render.js';
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const touch = matchMedia('(pointer: coarse)').matches;
+export const ui = { game: null, eye: { x: 0, y: 0, z: 0 }, modal: null, hooks: {}, panelH: 0 };
+let shown = 0, tmr, htmr;
+ui.hud = () => { if (!S) return; $('hQuota').textContent = money(S.quota); $('hLevel').textContent = S.level; const a = $('hActs'); a.textContent = S.actions; a.parentNode.classList.toggle('low', S.actions <= 3); $('hMoney').parentNode.classList.toggle('ok', S.money >= S.quota); };
+ui.tick = dt => { if (!S) return; const d = S.money - shown; if (d) { shown = Math.abs(d) < 1 ? S.money : shown + d * Math.min(1, dt * 9); $('hMoney').textContent = money(shown); } };
+ui.snap = () => { shown = S ? S.money : 0; $('hMoney').textContent = money(shown); ui.hud(); };
+ui.show = m => { document.body.dataset.mode = m; };
+ui.prompt = (t, why) => { const p = $('prompt'), k = t ? t + '|' + (why || '') : ''; if (p.dataset.k === k) return; p.dataset.k = k; p.hidden = !t; if (t) { $('pText').textContent = why ? `${t.replace(/^Play /, '')}: ${why}` : t; p.disabled = !!why; } };
+ui.toast = t => { const e = $('toast'); e.textContent = t; e.className = 'on'; clearTimeout(tmr); tmr = setTimeout(() => e.className = '', 2600); };
+ui.hint = t => { const e = $('hint'); e.textContent = t; e.className = 'on'; clearTimeout(htmr); htmr = setTimeout(() => e.className = '', 1500); };
+ui.burst = (t, sub, kind = 'win') => { // comic lettering, one at a time
+  const pts = Array.from({ length: 28 }, (_, i) => { const r = i % 2 ? 36 + Math.random() * 5 : 48 - Math.random() * 4, a = i / 28 * Math.PI * 2; return `${(50 + Math.cos(a) * r).toFixed(1)},${(50 + Math.sin(a) * r).toFixed(1)}`; }).join(' ');
+  const e = document.createElement('div'); e.className = 'burst ' + kind; e.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="${pts}"/></svg><b>${esc(t)}</b>${sub ? `<i>${esc(sub)}</i>` : ''}`; const h = $('bursts'); h.replaceChildren(e); setTimeout(() => e.remove(), kind === 'big' ? 2400 : 1500);
+};
+/* ---- control strip for the game being played ---- */
+let acts = [];
+ui.panel = g => {
+  const d = g.desc(), r = g.result, P = $('panel'); acts = d.buttons || []; let h = `<header><h2>${esc(g.name[0].toUpperCase() + g.name.slice(1))}</h2><button id="bRules">Rules</button><button id="bLeave" ${g.canLeave() ? '' : 'disabled'}>Leave</button></header>`;
+  if (d.score) h += `<div class="score">${d.score.map(([k, v, on]) => `<span class="${on ? 'on' : ''}">${esc(k)} <b>${esc(v || '–')}</b></span>`).join('')}</div>`;
+  if (r) { const w = r.total - r.staked; h += `<div class="res ${w > 0 ? 'win' : w < 0 ? 'lose' : ''}"><b>${esc(r.title)}</b><b>${w > 0 ? '+' : ''}${money(w)}</b>${[...r.lines, ...r.notes.map(n => `${n.label}: +${money(n.v)}`)].slice(0, 6).map(l => `<small>${esc(l)}</small>`).join('')}</div>`; }
+  else if (d.sub) h += `<p class="sub">${esc(d.sub)}</p>`;
+  if (g.busy && !acts.length) h += `<div class="row"><button id="bFast" class="wide">${touch ? 'Tap to speed up' : 'Speed up (Space)'}</button></div>`;
+  if (d.bet && !g.busy) h += `<div class="row bet"><button data-b="-1" aria-label="Lower bet">−</button><output>${d.betLabel || 'Bet'} <b>${money(d.bet.value)}</b></output><button data-b="1" aria-label="Raise bet">+</button><button data-b="max">Max ${money(d.bet.max)}</button></div>`;
+  if (acts.length) h += `<div class="row acts">${acts.map((b, i) => `<button data-a="${i}" class="${b.main ? 'main' : ''}" ${b.off ? 'disabled' : ''}>${esc(b.t)}${b.small ? `<small>${esc(b.small)}</small>` : ''}${touch ? '' : `<kbd>${b.main ? 'Space' : i + 1}</kbd>`}</button>`).join('')}</div>`;
+  P.innerHTML = h; P.hidden = false; ui.panelH = P.offsetHeight; if (r && !g.busy) $('panel').classList.add('done'); else $('panel').classList.remove('done');
+};
+ui.closePanel = () => { $('panel').hidden = true; ui.panelH = 0; acts = []; };
+ui.key = c => { const g = ui.game; if (!g) return; if (c === 'Space' || c === 'Enter') { if (g.busy && !acts.length) return ui.hooks.fast(); const m = acts.find(b => b.main && !b.off); m?.go(); } else if (/^Digit\d/.test(c)) { const b = acts[+c[5] - 1]; if (b && !b.off) b.go(); } else if (c === 'Minus' || c === 'ArrowDown' || c === 'ArrowLeft') !g.busy && g.step(-1); else if (c === 'Equal' || c === 'ArrowUp' || c === 'ArrowRight') !g.busy && g.step(1); };
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return; const g = ui.game;
+  if (b.dataset.b && g) { if (b.dataset.b === 'max') { const r = g.betRow(); r.set(r.max); } else g.step(+b.dataset.b); }
+  else if (b.dataset.a !== undefined) acts[+b.dataset.a]?.go();
+  else if (b.id === 'bLeave') ui.hooks.leave(); else if (b.id === 'bFast') ui.hooks.fast(); else if (b.id === 'bRules') ui.open('rules'); else if (b.id === 'prompt') ui.hooks.use(); else if (b.id === 'bPause') ui.hooks.pause();
+  else if (b.dataset.go) { sfx('click'); GO[b.dataset.go]?.(b.dataset.v, b); }
+});
+/* ---- modal sheets ---- */
+const box = (cls, html) => { const m = $('modal'); m.className = cls; m.innerHTML = `<section role="dialog" aria-modal="true" tabindex="-1">${html}</section>`; m.hidden = false; m.querySelectorAll('[data-icon]').forEach(e => e.replaceWith(icon(e.dataset.icon, 150))); m.firstChild.focus({ preventScroll: true }); };
+const X = '<button class="x" data-go="close">Close</button>';
+const upCard = (id, foot) => { const u = byId[id], n = S.owned[id] || 0; return `<article class="card ${u.rar}"><header>${esc(u.game)}<em>${u.rar}</em></header><i data-icon="${u.icon}"></i><h3>${esc(u.name)}</h3><p>${esc(u.desc)}</p><footer>${u.max > 1 ? `<small>You have ${n} of ${u.max}</small>` : ''}${foot}</footer></article>`; };
+const owned = () => { const o = Object.entries(S?.owned || {}); return o.length ? `<ul class="owned">${o.map(([id, n]) => `<li><b>${esc(byId[id].name)}${n > 1 ? ' ×' + n : ''}</b> ${esc(byId[id].desc)}</li>`).join('')}</ul>` : '<p>No upgrades yet. You pick one after every quota.</p>'; };
+const range = (k, l, max = 1, st = .05) => `<label>${l}<input type="range" id="set-${k}" data-set="${k}" min="${k === 'sens' ? .3 : 0}" max="${max}" step="${st}" value="${settings[k]}"></label>`, check = (k, l) => `<label class="ck"><input type="checkbox" id="set-${k}" data-set="${k}" ${settings[k] ? 'checked' : ''}>${l}</label>`;
+const VIEWS = {
+  rules: () => box('sheet', `<h2>${esc(ui.game.name[0].toUpperCase() + ui.game.name.slice(1))}</h2>${ui.game.rules()}<p>Table limit now: ${money(ui.game.cap())}.</p>${X}`),
+  pause: () => box('sheet', `<h2>Paused</h2><div class="menu"><button class="main" data-go="close">Keep playing</button><button data-go="view" data-v="run">This run</button><button data-go="view" data-v="help">How to play</button><button data-go="view" data-v="settings">Settings</button><button data-go="menu">Save and go to main menu</button></div>`),
+  run: () => box('sheet', `<h2>Level ${S.level}</h2><p>${S.event ? `<b>${esc(EVENTS[S.event.id].name)}.</b> ${esc(EVENTS[S.event.id].desc)}${S.event.closed.length ? ` Affected: ${S.event.closed.map(g => GAME_NAMES[g]).join(' and ')}.` : ''}` : 'No special event tonight.'}</p><p>Next quota after this one: ${money(quotaFor(S.level + 1))}${mod('quotaCut') ? ' before your discount' : ''}.</p><h3>Your upgrades</h3>${owned()}<button class="x" data-go="back">Back</button>`),
+  help: () => box('sheet', `<h2>How to play</h2><p><b>Earn enough to pay the quota.</b> You start with ${money(CONFIG.startMoney)} of play money and ${CONFIG.actionsPerLevel} actions a level. One spin, hand or round uses one action. Walking around is free.</p><p><b>Pay at the cashier</b> as soon as you have the money. What is left stays yours, the house advances you credit towards the next level, and you choose one of three upgrades.</p><p><b>The run ends</b> if you go broke or run out of actions while short of the quota. There is no last level.</p><p><b>Spend money to get stronger</b> at the upgrade shop on the west side. Some nights have events: read the board in the lobby. The VIP room opens at level ${CONFIG.unlocks.vip}.</p>${touch ? '<p><b>Controls:</b> drag on the left half to walk, drag on the right half to look, tap the gold button to play. At a table, tap the felt, the lever or the wheel directly.</p>' : '<p><b>Controls:</b> WASD to walk, Shift to hurry, mouse to look, E to interact, Esc to leave or pause. At a game, Space is the main action, 1 to 5 the others, + and − change the bet. You can also click the felt, the lever or the wheel.</p>'}<button class="x" data-go="back">Back</button>`),
+  settings: () => box('sheet', `<h2>Settings</h2><div class="set">${range('music', 'Music')}${range('sfx', 'Sound effects')}${range('ambient', 'Room noise')}${range('sens', 'Look sensitivity', 2.5, .1)}${check('flash', 'Flashing lights')}${check('bob', 'Camera movement while walking')}${check('invert', 'Invert up and down')}<label>Picture quality<select id="set-quality" data-set="quality">${['auto', 'low', 'medium', 'high'].map(q => `<option ${settings.quality === q ? 'selected' : ''} value="${q}">${q[0].toUpperCase() + q.slice(1)}</option>`).join('')}</select></label></div><button class="x" data-go="back">Back</button>`),
+  records: () => box('sheet', `<h2>Personal records</h2>${records.level ? `<dl>${stat('Highest level', records.level)}${stat('Most earned in a run', money(records.earned))}${stat('Largest payout', money(records.payout))}${stat('Most quotas paid', records.quotas)}${stat('Longest run', time(records.longest))}${stat('Runs started', records.runs)}${stat('Games played', records.games)}</dl>` : '<p>Nothing here yet. Finish a run and it will be written down.</p>'}<button class="x" data-go="back">Back</button>`),
+  confirmNew: () => { const s = hasSave(); box('sheet', `<h2>Start again?</h2><p>You have a run in progress at level ${s.level} with ${money(s.money)}. A new run replaces it.</p><div class="menu"><button class="main" data-go="new" data-v="yes">Start a new run</button><button data-go="back">Keep the old one</button></div>`); },
+  quit: () => box('sheet', `<h2>Lights out</h2><p>Your run is saved on this device. You can close this page now.</p><button class="x" data-go="back">Stay a while</button>`),
+  cashier: () => { const short = S.quota - S.money, left = -short, thin = left < CONFIG.minBet; box('sheet cash', `<h2>Cashier</h2><dl>${stat('You have', money(S.money))}${stat(`Level ${S.level} quota`, money(S.quota))}${stat(short > 0 ? 'Still short' : 'Left after paying', money(Math.abs(short)))}${stat('House credit on paying', money(nextCredit()))}${stat('Next quota', money(quotaFor(S.level + 1)))}</dl><p>${short > 0 ? `You have ${S.actions} action${S.actions === 1 ? '' : 's'} left to find it.` : thin ? 'This takes everything you have. You would start the next level on house credit alone.' : S.actions > 0 ? `You can pay now, or use your ${S.actions} remaining actions to build a cushion first.` : 'You are out of actions. Time to settle up.'}</p><button class="main wide" data-go="pay" ${short > 0 ? 'disabled' : ''}>Pay ${money(S.quota)}</button>${X}`); },
+  offer: () => box('cards', `<h2>Quota paid. Choose one</h2><div class="deal">${S.offer.map(id => upCard(id, `<button class="main" data-go="take" data-v="${id}">Take it</button>`)).join('')}</div>${S.offer.length ? '' : '<button class="main" data-go="take" data-v="">Continue</button>'}`),
+  shop: () => box('cards', `<h2>Upgrade shop</h2><p>You have ${money(S.money)}. New stock every level.</p><div class="deal">${S.shop.map(i => upCard(i.id, buyBtn(i.id, i.sold))).join('')}</div>${X}`),
+  market: () => box('cards', `<h2>Black market</h2><p>You have ${money(S.money)}. Rare goods, tonight only.</p><div class="deal">${S.event.stock.map(id => upCard(id, buyBtn(id, S.event.sold?.includes(id)))).join('')}</div>${X}`),
+  over: d => { const s = S.stats, st = (k, l, v) => stat(l, v, d.best[k]); box('over', `<h1>BANKRUPT</h1><p>${esc(d.why)}</p><dl>${st('level', 'Highest level', S.level)}${st('earned', 'Total money earned', money(s.earned))}${st('payout', 'Largest payout', money(s.payout))}${st('quotas', 'Quotas completed', s.quotas)}${stat('Games played', s.games)}${st('longest', 'Run duration', time(s.time))}${stat('Personal best', 'Level ' + records.level)}</dl><div class="menu"><button class="main" data-go="new" data-v="yes">Restart</button><button data-go="menu">Main menu</button></div>`); },
+};
+const stat = (k, v, best) => `<div><dt>${esc(k)}</dt><dd>${best ? '<em>New best</em> ' : ''}${esc(v)}</dd></div>`, time = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ' h ' : '') + (m ? m + ' min ' : '') + (h ? '' : s % 60 + ' s'); };
+const buyBtn = (id, sold) => { const p = priceOf(id), max = (S.owned[id] || 0) >= byId[id].max; return `<button class="main" data-go="buy" data-v="${id}" ${sold || max || S.money - p < CONFIG.minBet ? 'disabled' : ''}>${sold ? 'Sold' : max ? 'You have the most allowed' : 'Buy for ' + money(p)}</button>`; };
+let stack = [];
+ui.open = (v, d) => { if (!ui.modal) stack = []; ui.modal = v; stack.push([v, d]); document.body.classList.add('modal'); document.exitPointerLock?.(); VIEWS[v](d); };
+ui.close = () => { ui.modal = null; stack = []; $('modal').hidden = true; document.body.classList.remove('modal'); };
+ui.back = () => { stack.pop(); const p = stack.pop(); if (p) ui.open(...p); else ui.close(); };
+ui.dismiss = () => { if (['offer', 'over'].includes(ui.modal)) return; stack.length > 1 ? ui.back() : GO.close(); };
+const GO = {
+  close: () => { ui.close(); ui.hooks.resume(); }, back: () => ui.back(), view: v => ui.open(v), menu: () => { ui.close(); ui.hooks.menu(); },
+  new: v => { if (v !== 'yes' && hasSave()) return ui.open('confirmNew'); ui.close(); ui.hooks.start(false); }, cont: () => { ui.close(); ui.hooks.start(true); },
+  pay: async (v, b) => { b.disabled = true; const q = S.quota; if (!payQuota()) return; ui.close(); sfx('register'); ui.burst('PAID!', money(q), 'big'); await ui.hooks.paid(); ui.open('offer'); },
+  take: v => { const c = takeOffer(v); ui.close(); sfx('stamp'); ui.hooks.levelUp(c); },
+  buy: v => { if (buy(v)) { if (ui.modal === 'market') { (S.event.sold ||= []).push(v); } sfx('register'); ui.toast(byId[v].name + ' is yours'); const m = ui.modal; ui.close(); ui.open(m); ui.hooks.bought(); } },
+};
+document.addEventListener('input', e => { const k = e.target.dataset?.set; if (!k) return; settings[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'range' ? +e.target.value : e.target.value; saveSettings(); levels(); if (k === 'sfx') sfx('chip'); if (k === 'quality') ui.hooks.quality(); });
+ui.menu = () => { const s = hasSave(); $('mCont').hidden = !s; if (s) $('mCont').querySelector('small').textContent = `Level ${s.level}, ${money(s.money)}`; };
+/* after every settled bet */
+let told = 0;
+ui.after = g => {
+  ui.hud(); if (isBust()) { const why = endReason(); g.busy = true; setTimeout(() => ui.lose(why), 1700); return; }
+  if (S.money >= S.quota && told !== S.level) { told = S.level; setTimeout(() => S?.money >= S?.quota && ui.toast(`You have the quota. Pay ${money(S.quota)} at the cashier when you like`), 1600); }
+  else if (S.actions === 0 && S.money >= S.quota) setTimeout(() => ui.toast('No actions left. Pay the quota at the cashier'), 1600);
+};
+ui.lose = why => { ui.hooks.lost(); const d = endRun(); d.why = why; sfx('end'); let k = 0; const f = setInterval(() => { k += .05; hush(Math.min(.85, k)); if (k >= .85) clearInterval(f); }, 40); ui.open('over', d); sfx('stamp'); };
