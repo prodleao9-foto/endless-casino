@@ -71,8 +71,8 @@ cv.addEventListener('pointermove', e => {
 const up = e => { if (e.pointerId === stickId) { stickId = null; P.stick.x = P.stick.y = 0; $('stick').classList.remove('on'); $('stick').firstElementChild.style.transform = ''; } if (e.pointerId === lookId) lookId = null; if (drag && mode === 'play' && ui.game && !ui.modal && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 14 && e.type === 'pointerup') { const r = aim(e); if (ui.game.busy && ui.panelH && !ui.game.live && !(ui.game.turn >= 0)) fast = 3.2; else if (!ui.game.busy) ui.game.tap(hitObj, r, hitMesh); } drag = null; };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => {
-  if (/INPUT|SELECT/.test(e.target.tagName) && e.code !== 'Escape') return; if (e.code === 'Escape') { if (ui.modal) ui.dismiss(); else if (mode === 'play') leave(); else if (mode === 'walk') ui.open('pause'); return; }
-  if (ui.modal || e.repeat && mode === 'play') return; if (mode === 'walk') { P.keys[e.code] = 1; if (e.code === 'KeyE' && !e.repeat) use(); if (/Arrow|Space/.test(e.code)) e.preventDefault(); } else if (mode === 'play') { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); document.activeElement?.blur?.(); } ui.key(e.code); }
+  if (/INPUT|SELECT/.test(e.target.tagName) && e.code !== 'Escape') return; if (e.code === 'Escape') { if (ui.modal) ui.dismiss(); else if (ui.closePad()) return; else if (mode === 'play') leave(); else if (mode === 'walk') ui.open('pause'); return; }
+  if (ui.modal || e.repeat && mode === 'play') return; if (mode === 'walk') { P.keys[e.code] = 1; if (e.code === 'KeyE' && !e.repeat) use(); if (/Arrow|Space/.test(e.code)) e.preventDefault(); } else if (mode === 'play') { if (/Space|Enter/.test(e.code)) { e.preventDefault(); document.activeElement?.blur?.(); } ui.key(e.code); }
 }); addEventListener('keyup', e => { delete P.keys[e.code]; }); addEventListener('blur', () => { P.keys = {}; }); addEventListener('pagehide', () => S && !S.over && save());
 
 /* ---- main loop ---- */
