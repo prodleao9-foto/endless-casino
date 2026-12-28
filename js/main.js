@@ -12,6 +12,7 @@ import { zoneOf, TINT } from './theme.js';
 import { Slot } from './games/slots.js';
 import { Roulette } from './games/roulette.js';
 import { Blackjack } from './games/blackjack.js';
+import { Baccarat } from './games/baccarat.js';
 import { HighLow } from './games/highlow.js';
 import { Wheel } from './games/wheel.js';
 const $ = id => document.getElementById(id), stations = [];
@@ -26,6 +27,7 @@ function furnish() {
   block(-10.85, -9, -9.05, -3.65); block(-10.85, 0, -9.05, 4);
   put(new Roulette({ x: 0, z: -1 })); block(-1.85, -1.75, 1.85, -.25); block(-2.2, -1.9, -1.7, -1.4);
   put(new Blackjack({ x: 6.8, z: 4.2 })); block(5.8, 3.7, 7.8, 5.1); put(new HighLow({ x: -3.4, z: 4.6 })); block(-4.4, 4.1, -2.4, 5.5);
+  put(new Baccarat({ x: -10, z: 7.7 })); block(-11, 7.2, -9, 8.6);
   put(new Wheel({ x: 9.5, z: -11.2 })); block(7.85, -12, 11.15, -10.6); block(11.2, -10.95, 11.7, -10.45);
   put(new Slot({ type: 'vault', x: 17.4, z: 1.6, ry: 0 })); put(new Slot({ type: 'vault', x: 18.8, z: 1.6, ry: 0 })); block(16.85, 1, 19.4, 2);
   put(new Blackjack({ x: 19, z: 9.2, ry: Math.PI, vip: true, boost: 1.5 })); block(18, 8.3, 20, 9.7);

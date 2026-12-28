@@ -7,6 +7,7 @@ export const THEME = {
   roulette: { a: '#d22b35', b: '#12a060', panel: '#0e5a38', big: 'RIGHT ON IT!', bits: [0xd22b35, 0x12a060, 0x2a1a28, 0xffd36b] },
   blackjack: { a: '#12a060', b: '#ffd36b', panel: '#0c5238', big: 'CLASS ACT!', bits: [0x12a060, 0xffd36b, 0xfff3dc, 0xd22b35] },
   vip: { a: '#8a3fc0', b: '#ffd36b', panel: '#4d1f63', big: 'HIGH ROLLER!', bits: [0x9a5cf0, 0xffd36b, 0xfff3dc, 0x5a2560] },
+  baccarat: { a: '#17a0b0', b: '#ffd36b', panel: '#0b4d58', big: 'BRAVO!', bits: [0x17a0b0, 0xffd36b, 0xfff3dc, 0xd22b35] },
   highlow: { a: '#2f8fd8', b: '#ff6a3c', panel: '#16477a', big: 'COLD NERVE!', bits: [0x2f8fd8, 0xff6a3c, 0xfff3dc, 0xffd36b] },
   wheel: { a: '#ff8a2a', b: '#8a4fe0', panel: '#7a3a10', big: 'BIG SPIN!', bits: [0xff8a2a, 0x8a4fe0, 0x17b5a4, 0xffd34a, 0xe3263b] },
 };

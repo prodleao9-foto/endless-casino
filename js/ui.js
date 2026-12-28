@@ -41,7 +41,7 @@ ui.panel = g => {
   if (r) { const w = r.total - r.staked; h += `<div class="res ${w > 0 ? 'win' : w < 0 ? 'lose' : ''}"><b>${esc(r.title)}</b><b>${w > 0 ? '+' : ''}${money(w)}</b>${[...r.lines, ...r.notes.map(n => `${n.label}: +${money(n.v)}`)].slice(0, 6).map(l => `<small>${esc(l)}</small>`).join('')}</div>`; }
   const row = (cls, html) => `<div class="row ${cls}">${html}</div>`; let c = '';
   if (d.bet && !g.busy) c += row('bet', `<button data-b="-1" aria-label="Lower bet">−</button>${amount(d)}<button data-b="1" aria-label="Raise bet">+</button><button data-b="max" aria-label="Maximum, ${money(d.bet.max)}">MAX</button>`);
-  if (acts.length) c += row('acts' + (acts.length > 1 ? ' many' : ''), acts.map((b, i) => `<button data-a="${i}" class="${b.main ? 'main' : ''}" ${b.off ? 'disabled' : ''}><span>${esc(b.t)}${touch ? '' : `<kbd>${b.main ? 'Space' : i + 1}</kbd>`}</span>${b.small ? `<small>${esc(b.small)}</small>` : ''}</button>`).join(''));
+  if (acts.length) c += row('acts' + (acts.length > 1 ? ' many' : ''), acts.map((b, i) => `<button data-a="${i}" class="${b.main ? 'main' : b.on ? 'on' : ''}" ${b.on === undefined ? '' : `aria-pressed="${b.on}"`} ${b.off ? 'disabled' : ''}><span>${esc(b.t)}${touch ? '' : `<kbd>${b.main ? 'Space' : i + 1}</kbd>`}</span>${b.small ? `<small>${esc(b.small)}</small>` : ''}</button>`).join(''));
   else if (idle && d.score) c += row('acts', fast); // same height as the choices, so the strip holds still between cards
   if (c) h += `<div class="ctl">${c}</div>`;
   P.innerHTML = h; P.hidden = false; P.style.setProperty('--panel', g.theme.panel); if (!idle || !ui.panelH) ui.panelH = P.offsetHeight; // the camera keeps its framing while the strip is folded

@@ -8,5 +8,5 @@ export const EVENTS = {
   inspect:  { name: 'Inspection', desc: 'The VIP room, the office and one game are closed for this level.', when: s => s.level >= 3 },
   lucky7:   { name: 'Lucky Seven', desc: 'A seven on a slot pay line always returns your bet. Roulette’s 7 pays 50 to 1.', when: () => true },
 };
-export const GAMES = ['slots', 'roulette', 'blackjack', 'highlow', 'wheel'];
-export const GAME_NAMES = { slots: 'Slots', roulette: 'Roulette', blackjack: 'Blackjack', highlow: 'High or Low', wheel: 'Wheel of Fortune' };
+export const GAMES = ['slots', 'roulette', 'blackjack', 'baccarat', 'highlow', 'wheel'];
+export const GAME_NAMES = { slots: 'Slots', roulette: 'Roulette', blackjack: 'Blackjack', baccarat: 'Baccarat', highlow: 'High or Low', wheel: 'Wheel of Fortune' };

@@ -87,10 +87,11 @@ const VOICE = {
   roulette: (f, t, l, v) => { tone(f, t, l * 1.8, { v: .18 * v }); tone(f * 4, t, l * .5, { v: .05 * v }); },                                        // vibraphone
   blackjack: (f, t, l, v) => { tone(f, t, l * 1.2, { type: 'triangle', v: .16 * v }); tone(f * 2.01, t, l * .6, { v: .08 * v }); tone(f * 7, t, .05, { v: .03 * v }); }, // electric piano
   vip: (f, t, l, v) => tone(f, t, l * 1.3, { type: 'sawtooth', lp: 1500, q: 6, a: .03, vib: .012, v: .11 * v }),                                     // muted trumpet
+  baccarat: (f, t, l, v) => { tone(f, t, l * 1.4, { type: 'triangle', v: .15 * v }); tone(f * 3, t, l * .8, { v: .05 * v }); tone(f * 5.4, t, .08, { v: .03 * v }); }, // celesta
   highlow: (f, t, l, v) => { tone(f, t, l * .7, { type: 'sawtooth', lp: 3800, lpTo: 350, q: 5, v: .15 * v }); hiss(t, .012, { f: 3000, v: .12 * v }); }, // plucked guitar
   wheel: (f, t, l, v) => { for (const [m, a] of [[1, .1], [2, .07], [3, .03]]) tone(f * m, t, l, { a: .015, vib: .006, v: a * v }); hiss(t, .06, { f: f * 2, v: .05 * v, q: 8 }); }, // fairground organ
 };
-const PHRASE = { fruit: [[0, 1, 2, 3, 4, 5], .075], neon: [[0, 2, 1, 3, 2, 4, 3, 5], .06], comet: [[0, 0, 2, 3, 4], .1], vault: [[0, 2, 4], .17], roulette: [[0, 1, 2, 3, 4, 5, 6], .055], blackjack: [[2, 1, 2, 4], .11], vip: [[1, 2, 4, 3], .15], highlow: [[0, 2, 3, 5], .085], wheel: [[0, 2, 1, 2, 3, 2, 4], .085] };
+const PHRASE = { fruit: [[0, 1, 2, 3, 4, 5], .075], neon: [[0, 2, 1, 3, 2, 4, 3, 5], .06], comet: [[0, 0, 2, 3, 4], .1], vault: [[0, 2, 4], .17], roulette: [[0, 1, 2, 3, 4, 5, 6], .055], blackjack: [[2, 1, 2, 4], .11], vip: [[1, 2, 4, 3], .15], baccarat: [[4, 2, 3, 5], .12], highlow: [[0, 2, 3, 5], .085], wheel: [[0, 2, 1, 2, 3, 2, 4], .085] };
 /* the mix follows you: the trio on the floor, almost only piano in the back rooms. Order: piano, electric piano, bass, brushes */
 const MIX = { hall: [1, 1, .8, .8], slots: [.9, .9, .8, .8], foyer: [.9, .9, .7, .5], lounge: [1.2, 1.2, 1, 1], vip: [1.1, 1, .8, .4], shop: [.9, 1, .7, .4], office: [1, .8, .6, .1] };
 let where = ''; export function setZone(z) { if (!ac || z === where) return; where = z; ['piano', 'electric', 'bass', 'brush'].forEach((k, i) => part[k].gain.setTargetAtTime(MIX[z][i], now(), .8)); }

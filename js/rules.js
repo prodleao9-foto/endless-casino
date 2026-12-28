@@ -171,6 +171,24 @@ export function scoreBlackjack(hands, dealer, mod = () => 0, bjPays = 1.5) {
   return { gross, lines };
 }
 
+/* ---------- Baccarat ---------- */
+export const BACCARAT = { player: { pays: 1, label: '1 to 1' }, tie: { pays: 8, label: '8 to 1' }, banker: { pays: .95, label: '0.95 to 1' } };
+export const baccaratValue = cards => cards.reduce((t, c) => t + (c.r > 8 ? 0 : c.r + 1), 0) % 10;
+// Deals a whole round from the end of `d`: Player, Banker, Player, Banker, then the third cards.
+export function playBaccarat(d) {
+  const player = [d.pop()], banker = [d.pop()]; player.push(d.pop()); banker.push(d.pop());
+  const p = baccaratValue(player), b = baccaratValue(banker); if (p >= 8 || b >= 8) return { player, banker };
+  if (p > 5) { if (b <= 5) banker.push(d.pop()); return { player, banker }; }
+  player.push(d.pop()); const t = baccaratValue([player[2]]);
+  if (b <= 2 || b === 3 && t !== 8 || b === 4 && t >= 2 && t <= 7 || b === 5 && t >= 4 && t <= 7 || b === 6 && (t === 6 || t === 7)) banker.push(d.pop());
+  return { player, banker };
+}
+export function scoreBaccarat(side, player, banker, stake) {
+  const p = baccaratValue(player), b = baccaratValue(banker), winner = p > b ? 'player' : b > p ? 'banker' : 'tie';
+  const gross = side === winner ? stake + Math.floor(stake * BACCARAT[side].pays) : winner === 'tie' ? stake : 0;
+  return { gross, winner };
+}
+
 /* ---------- High or Low ---------- */
 export function highLowOdds(card, rest, mod = () => 0) {
   const f = CONFIG.highLowFactor + 0.05 * mod('hlFactor'), hi = rest.filter(c => c.r > card.r).length, lo = rest.filter(c => c.r < card.r).length;

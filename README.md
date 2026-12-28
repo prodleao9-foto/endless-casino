@@ -57,14 +57,14 @@ Then open http://localhost:8000. There is no build step and nothing to install. 
 ## Done
 
 - All nine areas, touch and keyboard controls, menus, settings, saving, records, BANKRUPT screen
-- Slots (four machines), Roulette, Blackjack, High or Low, Wheel of Fortune
+- Slots (four machines), Roulette, Blackjack, Baccarat, High or Low, Wheel of Fortune
 - Permanent skill tree: 24 skills in four branches, one point per quota, kept across runs
 - Every room and game open from level 1
 - Endless quotas, 29 upgrades, shop, all seven events, decor that grows with level
 
 ## Not done
 
-- Craps, Video Poker, Baccarat, Keno, Sic Bo, Mechanical Horse Racing, Pachinko
+- Craps, Video Poker, Keno, Sic Bo, Mechanical Horse Racing, Pachinko
 - The style reference image was never received, so the look follows the written brief
 - Sound and speed have not been checked on a real device, only in a simulated browser
 - Storyline, characters and official title (left out by request)
@@ -74,6 +74,7 @@ Then open http://localhost:8000. There is no build step and nothing to install. 
 - **Three minutes a level** (`levelSeconds`) replaces the brief's limited actions. The clock runs while walking and playing and stops while a menu is open. A round started in time is played out. With the quota in hand at zero, you can still walk to the cashier, but not bet.
 - **Slot machines fill the screen.** A painted front closes in around the reels, then the camera draws only that machine (three.js layer 1).
 - **Celebrations follow real profit.** A returned bet is never dressed up as a win, and reels stop at a fixed pace: no slow last reel, no near-miss hints.
+- **Baccarat** uses the standard third-card table with eight decks. Banker's 5% winnings are rounded down to the dollar. The round has no choices after the deal, so it is settled and saved before the cards are shown.
 - **Occupied machines** play themselves with the real reels and rules. It is only for show.
 - **Flashing lights** off in Settings keeps every bulb steady and turns off the impact effect.
 - **Skills add to upgrades** through the same `mod(key)`, so a game never needs to know which one gave a bonus. They are small on purpose: the full tree costs 40 points.

@@ -20,3 +20,9 @@ console.log('bj',bj(),'2:1',bj({bj:1}),'22',bj({soft22:1}),'charlie',bj({charlie
 function gaunt(k,N=200000){let w=0;for(let i=0;i<N;i++){const d=R.deck();let c=d.pop(),ok=1;for(let j=0;j<k&&ok;j++){const n=d.pop();ok=R.callRight(c,n,c.r<6||(c.r===6&&Math.random()<.5));c=n}w+=ok}return w/N}
 console.log('gauntlet p',gaunt(3),gaunt(4),gaunt(5));
 const w=R.wheelWedges();console.log('wheel',w.length,w.reduce((s,x)=>s+(x==='A'?1:x),0)/24);
+
+// baccarat, exact: every ordered set of six card values from eight decks
+{const left=Array.from({length:10},(_,v)=>v?32:128),q={player:0,banker:0,tie:0},c=Array(6);
+ (function go(i,p){if(i===6){q[R.scoreBaccarat('tie',...Object.values(R.playBaccarat(c.map(v=>({r:v?v-1:12})))),1).winner]+=p;return}
+  for(let v=0;v<10;v++){if(!left[v])continue;const n=left[v]--;c[5-i]=v;go(i+1,p*n/(416-i));left[v]++}})(0,1);
+ const f=x=>x.toFixed(4);console.log('baccarat wins: player',f(q.player),'banker',f(q.banker),'tie',f(q.tie),'| return: player',f(2*q.player+q.tie),'banker',f(1.95*q.banker+q.tie),'banker on $25',f(48/25*q.banker+q.tie),'tie',f(9*q.tie))}
