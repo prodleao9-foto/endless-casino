@@ -27,26 +27,47 @@ function hiss(t, len, o = {}) {
   const s = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter(); s.buffer = noiseBuf; f.type = o.ft || 'bandpass'; f.frequency.setValueAtTime(o.f || 2000, t); if (o.to) f.frequency.exponentialRampToValueAtTime(o.to, t + len); f.Q.value = o.q || 1;
   g.gain.setValueAtTime(o.a ? .0001 : (o.v ?? .2), t); if (o.a) g.gain.exponentialRampToValueAtTime(o.v ?? .2, t + o.a); g.gain.exponentialRampToValueAtTime(.0001, t + len); s.connect(f); f.connect(g); g.connect(o.bus || cur); s.start(t, Math.random()); s.stop(t + len + .02);
 }
-const coin = (t, v = .1) => { const f = R(2300, 3600); tone(f, t, .22, { v, type: 'triangle' }); tone(f * 1.51, t, .14, { v: v * .6 }); hiss(t, .03, { f: 5000, v: v * .6 }); };
+// coins ring on notes of the chord, so a shower of them is a tune and not a clatter
+const coin = (t, v = .1) => { const f = note(9 + Math.floor(R(0, 5))) * R(.997, 1.003); tone(f, t, .22, { v, type: 'triangle' }); tone(f * 1.51, t, .14, { v: v * .6 }); hiss(t, .03, { f: 5000, v: v * .6 }); };
 const FX = {
-  click: t => { hiss(t, .03, { f: 2400, v: .3, q: 2 }); tone(320, t, .05, { v: .12, type: 'square', lp: 900 }); },
+  click: t => { hiss(t, .02, { f: 2400, v: .22, q: 2 }); tone(330, t, .07, { v: .2, to: 640 }); },
+  key: (t, n = 0) => { hiss(t, .02, { f: 2900, v: .22, q: 3 }); tone(note(2 + n), t, .16, { type: 'triangle', v: .12 }); tone(180, t, .05, { v: .2, to: 90 }); },
+  // every bet starts with the same short lift, whatever the result will be
+  go: t => { tone(90, t, .14, { v: .3, to: 55 }); [0, 2, 4].forEach((n, i) => tone(note(n + 2), t + i * .05, .2, { type: 'triangle', v: .07 })); hiss(t, .26, { f: 700, to: 3800, v: .09, a: .14 }); },
+  // Under every real win: a thump, a run of notes going up, and a warm chord. A streak adds one more bell each time and lifts the run.
+  win: (t, [size, streak] = [0, 1]) => {
+    const up = Math.min(4, streak - 1), n = 6 + size * 5; tone(125, t, .28, { v: .5, to: 44 }); hiss(t, .09, { f: 1900, v: .22, q: .7 });
+    for (let i = 0; i < n; i++) { const f = note(2 + up + i - Math.floor(i / 6) * 3), a = t + .05 + i * .047; tone(f, a, .34, { type: 'triangle', v: .06 }); tone(f * 2, a, .16, { v: .022 }); }
+    const at = t + .05 + n * .047; [0, 2, 3, 5].forEach((k, i) => tone(note(k + 1 + up), at + i * .012, .9 + size * .5, { type: 'triangle', a: .02, v: .055 })); tone(note(0) / 2, at, .7, { v: .2, a: .01 });
+    for (let i = 0; i < up; i++) for (const [m, v] of [[1, .085], [2.76, .035]]) tone(note(6 + i) * m, at + .1 + i * .1, .55, { v });
+    if (size) { hiss(t, n * .047, { ft: 'highpass', f: 2500, to: 8000, v: .11, a: n * .04 }); tone(95, at, .5, { v: .6, to: 38 }); hiss(at, 1.3, { ft: 'highpass', f: 6000, v: .1 }); }
+    if (size > 1) for (let i = 0; i < 18; i++) tone(note(6 + i % 9), at + .5 + i * .075, .3, { type: 'triangle', v: .05 });
+  },
+  // the money counting up, and the clink when it lands
+  count: (t, k = 0) => { const f = note(3 + Math.floor(k * 8)); tone(f, t, .09, { type: 'triangle', v: .06 + k * .03 }); hiss(t, .012, { f: 5200, v: .07 }); },
+  counted: (t, size = 0) => { hiss(t, .04, { f: 1500, v: .22 }); for (const [n, d, v] of [[8, .03, .1], [10, .1, .12]]) for (const [m, w] of [[1, 1], [2.01, .4]]) tone(note(n) * m, t + d, .7 + size * .2, { v: v * w }); tone(105, t + .03, .16, { v: .3, to: 55 }); if (size) FX.coins(t + .12, 6 + size * 8); },
+  quota: t => { [2, 3, 4].forEach((n, i) => { brass(note(n), t + i * .12, .2, .075); tone(note(n + 4), t + i * .12, .4, { type: 'triangle', v: .08 }); }); const a = t + .38; [2, 4, 5, 7].forEach(n => brass(note(n), a, 1.1, .05)); tone(80, a, .5, { v: .55, to: 40 }); hiss(a, 1.1, { ft: 'highpass', f: 5500, v: .11 }); for (let i = 0; i < 6; i++) tone(note(6 + i), a + .08 + i * .06, .5, { v: .05 }); dip(1.6); },
+  levelup: t => { for (let i = 0; i < 12; i++) tone(note(1 + i), t + i * .05, .3, { type: 'triangle', v: .08 }); hiss(t, .62, { ft: 'highpass', f: 1500, to: 7000, v: .12, a: .55 }); const a = t + .62; [1, 3, 4, 6].forEach(n => { brass(note(n), a, 1.3, .055); tone(note(n + 4), a, 1.2, { v: .05 }); }); tone(85, a, .6, { v: .65, to: 36 }); hiss(a, 1.4, { ft: 'highpass', f: 5500, v: .13 }); dip(2); },
+  learn: t => { tone(70, t, .25, { v: .5, to: 38 }); [0, 2, 4, 5, 7, 9].forEach((n, i) => { for (const [m, v] of [[1, .1], [2.76, .035]]) tone(note(n + 2) * m, t + .06 + i * .07, .8, { v }); }); },
   lever: t => { hiss(t, .28, { f: 500, to: 1500, v: .3, q: 4 }); for (let i = 0; i < 7; i++) hiss(t + i * .035, .02, { f: 3000, v: .16 }); tone(95, t + .28, .16, { v: .5, to: 50 }); hiss(t + .28, .07, { f: 900, v: .5 }); },
   reelTick: (t, k = 'fruit') => hiss(t, .018, { f: { fruit: 1800, neon: 3000, comet: 1300, vault: 750 }[k], v: .1, q: 3 }),
-  reelStop: (t, [k, i] = ['fruit', 0]) => { tone(130, t, .11, { v: .45, to: 60 }); hiss(t, .05, { f: 1300, v: .45, q: 1.5 }); VOICE[k](note(i + 1), t + .01, .32, .5); if (k === 'vault') hiss(t + .05, .09, { f: 420, v: .5, q: 6 }); },
+  reelStop: (t, [k, i] = ['fruit', 0]) => { tone(140, t, .15, { v: .6, to: 48 }); hiss(t, .045, { f: 1300, v: .42, q: 1.5 }); hiss(t, .015, { f: 4200, v: .2 }); VOICE[k](note(i + 1), t + .01, .32, .5); if (k === 'vault') hiss(t + .05, .09, { f: 420, v: .5, q: 6 }); },
   coin: t => coin(t), coins: (t, n = 12) => { for (let i = 0; i < Math.min(50, n); i++) coin(t + i * .055 + R(0, .03), R(.05, .11)); },
   bell: (t, n = 6) => { for (let i = 0; i < n; i++) for (const [m, v] of [[1, .16], [2.76, .08], [5.4, .04]]) tone(1180 * m, t + i * .13, .5, { v }); },
   // A game's own win: its instrument plays its phrase. size 0 is a win, 1 a big one, 2 a jackpot.
-  sting: (t, [k, size] = ['fruit', 0]) => {
-    const [seq, gap] = PHRASE[k], v = VOICE[k]; let at = t;
+  sting: (t, [k, size, streak = 1] = ['fruit', 0]) => {
+    const [s0, gap] = PHRASE[k], up = Math.min(2, streak - 1), seq = s0.map(n => n + up), v = VOICE[k]; let at = t;
     for (let rep = 0; rep <= size; rep++) for (const n of size ? seq : seq.slice(0, 5)) { v(note(n + rep * 2), at, .42, 1); at += gap; }
     v(note(seq.at(-1) + size * 2 + 1), at, .9, 1.1);
     if (size) { [0, 1, 2, 3].forEach(n => brass(note(n + 2) / 2, at, size > 1 ? 1.5 : .7, .07)); tone(80, at, .4, { v: .6, to: 42 }); hiss(at, 1, { ft: 'highpass', f: 5000, v: .16 }); dip(size > 1 ? 4 : 1.6); }
     if (size > 1) { for (let i = 0; i < 14; i++) tone(74, t + i * .055, .1, { v: .16 + i * .02 }); FX.bell(at + .15, 12); [2, 3, 4, 5, 6, 7].forEach((n, i) => { brass(note(n), at + .7 + i * .13, .3, .08); v(note(n + 1), at + .7 + i * .13, .5, .9); }); [3, 5, 7].forEach(n => brass(note(n) / 2, at + 1.6, 1.4, .08)); }
   },
-  lose: t => { tone(196, t, .3, { type: 'triangle', v: .2, to: 180 }); tone(147, t + .2, .5, { type: 'triangle', v: .2, to: 120 }); },
-  chip: t => { hiss(t, .025, { f: 3400, v: .35, q: 3 }); tone(1500, t, .04, { v: .12, type: 'triangle' }); hiss(t + .045, .02, { f: 3900, v: .18, q: 3 }); },
+  lose: t => { tone(note(1) / 2, t, .22, { type: 'triangle', v: .15 }); tone(note(0) / 2, t + .15, .4, { type: 'triangle', v: .15 }); },
+  chip: (t, k) => { if (k !== undefined) tone(note(3 + Math.round(k * 7)), t, .2, { type: 'triangle', v: .1 }); hiss(t, .025, { f: 3400, v: .35, q: 3 }); tone(1500, t, .04, { v: .12, type: 'triangle' }); hiss(t + .045, .02, { f: 3900, v: .18, q: 3 }); },
   card: t => { hiss(t, .11, { f: 1600, to: 4200, v: .26, q: .8 }); hiss(t + .1, .03, { f: 900, v: .22 }); },
   shuffle: t => { for (let i = 0; i < 22; i++) hiss(t + i * .024, .02, { f: 2200 + i * 40, v: .15 }); hiss(t + .56, .2, { f: 1300, to: 3200, v: .2 }); },
+  // one more right call in High or Low: each step plays one more note and starts higher
+  rise: (t, n = 1) => { tone(120, t, .18, { v: .35, to: 50 }); for (let i = 0; i < Math.min(6, n + 1); i++) for (const [m, v] of [[1, .13], [2.76, .045]]) tone(note(2 + Math.min(5, n) + i) * m, t + i * .07, .6, { v }); },
   sparkle: t => { for (let i = 0; i < 5; i++) tone(note(5 + i), t + i * .035, .3, { v: .05 }); },
   snap: t => { hiss(t, .035, { f: 2600, v: .5, q: 5 }); tone(1700, t, .03, { v: .1 }); },
   cheer: t => { for (let i = 0; i < 26; i++) hiss(t + R(0, .9) * R(.3, 1), .03, { f: R(1100, 2400), v: R(.05, .13), q: 1.2 }); for (let i = 0; i < 4; i++) { const p = R(190, 330); tone(p, t + R(0, .2), R(.4, .7), { type: 'sawtooth', to: p * 1.35, lp: 1300, v: .035, a: .06 }); } },
@@ -55,7 +76,7 @@ const FX = {
   tick: t => { tone(1900, t, .025, { v: .22, type: 'square', lp: 3500 }); hiss(t, .02, { f: 3300, v: .18 }); },
   bounce: t => { tone(2100, t, .05, { v: .22, type: 'triangle' }); hiss(t, .02, { f: 4200, v: .2 }); },
   step: t => { tone(82, t, .09, { v: .13, to: 45 }); hiss(t, .06, { f: 480, v: .07 }); },
-  register: t => { hiss(t, .05, { f: 1500, v: .4 }); hiss(t + .09, .05, { f: 1100, v: .4 }); tone(1568, t + .2, .9, { v: .2 }); tone(3140, t + .2, .7, { v: .1 }); hiss(t + .24, .25, { f: 700, v: .2 }); },
+  register: t => { hiss(t, .05, { f: 1500, v: .4 }); hiss(t + .09, .05, { f: 1100, v: .4 }); for (const [n, d] of [[8, .2], [10, .29]]) { tone(note(n), t + d, 1, { v: .17 }); tone(note(n) * 2.01, t + d, .7, { v: .08 }); } hiss(t + .24, .25, { f: 700, v: .2 }); tone(100, t + .2, .2, { v: .35, to: 50 }); },
   cash: t => { for (let i = 0; i < 9; i++) hiss(t + i * .06, .045, { f: R(1700, 2600), v: .17, q: .8 }); },
   door: t => { hiss(t, .9, { f: 260, to: 420, v: .3, q: 5 }); tone(75, t + .85, .2, { v: .4, to: 45 }); },
   whoosh: t => hiss(t, .35, { f: 400, to: 2200, v: .16, a: .12 }),
@@ -69,6 +90,8 @@ export const sfx = (n, a, at) => {
   if (at) { const g = ac.createGain(), p = ac.createStereoPanner?.(); g.gain.value = at.v; if (p) { p.pan.value = Math.max(-1, Math.min(1, at.pan || 0)); g.connect(p); p.connect(sfxBus); } else g.connect(sfxBus); cur = g; }
   try { FX[n](now() + .005, a); } finally { cur = sfxBus; }
 };
+// A short buzz on phones that can (Android browsers). Real wins and milestones only.
+export const buzz = p => { if (settings.buzz) try { navigator.vibrate?.(p); } catch {} };
 // The roulette ball: a running sound the animation steers each frame, so it slows exactly when the ball does.
 export function rolling() {
   if (!ac || ac.state !== 'running') return { set() { }, stop() { } };

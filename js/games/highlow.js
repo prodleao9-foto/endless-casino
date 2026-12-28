@@ -4,7 +4,7 @@ import { cardTable, arcText, SHOE, TY } from './blackjack.js';
 import { C, tween, wait } from '../build.js';
 import { deck, highLowOdds, callRight, RANKS } from '../rules.js';
 import { S, mod, money, CONFIG } from '../state.js';
-import { sfx } from '../audio.js';
+import { sfx, buzz } from '../audio.js';
 import { ui } from '../ui.js';
 import { fx } from '../fx.js';
 import { person } from '../people.js';
@@ -31,7 +31,7 @@ export class HighLow extends Game {
     if (!this.live) return; this.live = false; const od = highLowOdds(this.now.c, this.deck, mod), m = up ? od.hi : od.lo; this.refresh(); sfx('click'); const old = this.now, i = this.n; old.to(-.66 + Math.min(i, 10) * .115, TY + .006 + i * .002, -.13, { scale: .62, t: .3 }); await wait(.34); await wait(this.gauntlet || i > 2 ? .35 : 0);
     const k = await this.draw(), ok = callRight(old.c, k.c, up, mod); this.now = k; this.n++;
     if (!ok) return this.done(0, k.c.r === old.c.r ? 'SAME!' : 'WRONG!');
-    this.mult *= m; ui.burst('RIGHT!', this.gauntlet ? `${this.n} of ${CONFIG.gauntlet.calls}` : '×' + this.mult.toFixed(2), 'win'); sfx('bell', 1 + this.n); k.hop(); fx.flare(this.world(0, 1, .24), this.theme.a, .7 + this.n * .12, .4);
+    this.mult *= m; ui.burst('RIGHT!', this.gauntlet ? `${this.n} of ${CONFIG.gauntlet.calls}` : '×' + this.mult.toFixed(2), 'win'); sfx('rise', this.n); buzz(12); k.hop(); fx.flare(this.world(0, 1, .24), this.theme.a, .7 + this.n * .12, .4);
     if (this.gauntlet) { if (this.n >= CONFIG.gauntlet.calls) return this.done(this.gauntletPays(), 'NERVES!'); } else if (this.n >= CONFIG.highLowMaxSteps) return this.done(this.mult, 'PERFECT!');
     this.live = true; this.refresh();
   }

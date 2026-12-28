@@ -6,7 +6,7 @@ import { quotaFor } from './config.js';
 import { byId, UPGRADES } from './upgrades.js';
 import { EVENTS, GAME_NAMES } from './events.js';
 import { icon } from './art.js';
-import { sfx, levels } from './audio.js';
+import { sfx, levels, buzz } from './audio.js';
 import { hush } from './render.js';
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const touch = matchMedia('(pointer: coarse)').matches;
@@ -19,8 +19,12 @@ ui.hud = () => {
 };
 const fill = () => { const k = Math.max(0, Math.min(1, shown / S.quota)), b = $('hBar'), p = Math.floor(k * 100); b.firstElementChild.style.width = k * 100 + '%'; if (b.ariaValueNow !== String(p)) b.ariaValueNow = String(p); }; // follows the counting money
 let sec = -1; const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-ui.tick = dt => { if (!S) return; const n = Math.ceil(S.left); if (n !== sec) { sec = n; $('hTime').textContent = mmss(n); $('hTime').className = n <= 15 ? settings.flash ? 'late flash' : 'late' : ''; } const d = S.money - shown; if (d) { shown = Math.abs(d) < 1 ? S.money : shown + d * Math.min(1, dt * 9); $('hMoney').textContent = money(shown); fill(); } };
-ui.snap = () => { shown = S ? S.money : 0; $('hMoney').textContent = money(shown); ui.hud(); };
+ui.tick = dt => { if (!S) return; const n = Math.ceil(S.left); if (n !== sec) { sec = n; $('hTime').textContent = mmss(n); $('hTime').className = n <= 15 ? settings.flash ? 'late flash' : 'late' : ''; } const d = S.money - shown; if (tally && tally.to !== S.money) tally = null; if (tally) { // a win counts up, with sound, and never holds up the next bet
+    const c = tally; c.t += dt; const k = Math.min(1, c.t / c.sec), n = Math.floor(c.t / .055); shown = k === 1 ? c.to : c.from + (c.to - c.from) * (1 - (1 - k) ** 2); $('hMoney').textContent = money(shown); fill(); if (k === 1) { tally = null; sfx('counted', c.size); } else if (n !== c.n) { c.n = n; sfx('count', k); }
+  } else if (d) { shown = Math.abs(d) < 1 ? S.money : shown + d * Math.min(1, dt * 9); $('hMoney').textContent = money(shown); fill(); } };
+let tally = null;
+ui.tally = size => { tally = { from: shown, to: S.money, t: 0, n: -1, size, sec: [.7, 1.3, 2.4][size] }; };
+ui.snap = () => { tally = null; shown = S ? S.money : 0; $('hMoney').textContent = money(shown); ui.hud(); };
 ui.show = m => { document.body.dataset.mode = m; };
 ui.prompt = (t, why) => { const p = $('prompt'), k = t ? t + '|' + (why || '') : ''; if (p.dataset.k === k) return; p.dataset.k = k; p.hidden = !t; if (t) { $('pText').textContent = why ? `${t.replace(/^Play /, '')}: ${why}` : t; p.disabled = !!why; } };
 ui.toast = t => { const e = $('toast'); e.textContent = t; e.className = 'on'; clearTimeout(tmr); tmr = setTimeout(() => e.className = '', 2600); };
@@ -69,7 +73,7 @@ ui.padKey = k => {
     if (want > b.max) ui.toast(`${money(b.max)} is the most you can bet here now`); else if (want < CONFIG.minBet) ui.toast(`The smallest bet is ${money(CONFIG.minBet)}`); else if (want % 5) ui.toast(`Bets go in steps of $5, so ${money(g.bet)}`);
     return;
   }
-  sfx('click'); typed = k === 'del' ? typed.slice(0, -1) : k === 'max' ? String(b.max) : (typed + k).replace(/^0+/, '').slice(0, 10); paintPad();
+  sfx('key', k === 'max' ? 10 : k === 'del' ? 0 : +k); typed = k === 'del' ? typed.slice(0, -1) : k === 'max' ? String(b.max) : (typed + k).replace(/^0+/, '').slice(0, 10); paintPad();
 };
 ui.measure = () => { const P = $('panel'); ui.panelH = P.offsetHeight; ui.panelB = innerHeight - P.getBoundingClientRect().top + 8; ui.hudB = $('hud').getBoundingClientRect().bottom + 8; };
 addEventListener('resize', () => ui.game?.full && ui.measure());
@@ -97,7 +101,7 @@ const VIEWS = {
   pause: () => box('sheet', `<h2>Paused</h2><div class="menu"><button class="main" data-go="close">Keep playing</button><button data-go="view" data-v="run">This run</button><button data-go="view" data-v="tree">${treeLabel()}</button><button data-go="view" data-v="help">How to play</button><button data-go="view" data-v="settings">Settings</button><button data-go="menu">Save and go to main menu</button></div>`),
   run: () => box('sheet', `<h2>Level ${S.level}</h2><p>${S.event ? `<b>${esc(EVENTS[S.event.id].name)}.</b> ${esc(eventDesc(S.event.id))}${S.event.closed.length ? ` Affected: ${S.event.closed.map(g => GAME_NAMES[g]).join(' and ')}.` : ''}` : 'No special event tonight.'}</p><p>Next quota after this one: ${money(quotaFor(S.level + 1))}${mod('quotaCut') ? ' before your discount' : ''}.</p><h3>Your upgrades</h3>${owned()}<button class="x" data-go="back">Back</button>`),
   help: () => box('sheet', `<h2>How to play</h2><p><b>Earn enough to pay the quota.</b> You start with ${money(CONFIG.startMoney)} of play money and ${CONFIG.levelSeconds / 60} minutes a level. The clock runs while you walk and while you play, and stops while a menu is open. Play as many rounds as you can fit in.</p><p><b>Pay at the cashier</b> as soon as you have the money. What is left stays yours, the house advances you credit towards the next level, and you choose an upgrade for this run.</p><p><b>Every quota also earns a skill point.</b> Spend them in the skill tree, from the main menu, the pause menu or right after paying. Skills last for ever. Money and upgrades are lost when a run ends.</p><p><b>The run ends</b> if you go broke or run out of time while short of the quota. A round you have already started is always played out. There is no last level.</p><p><b>Spend money to get stronger</b> at the upgrade shop on the west side. Some nights have events: read the board in the lobby. Every room and every game is open from level 1.</p>${touch ? '<p><b>Controls:</b> drag on the left half to walk, drag on the right half to look, tap the gold button to play. Tap the bet amount to type your own. At a table, tap the felt, the lever or the wheel directly.</p>' : '<p><b>Controls:</b> WASD to walk, Shift to hurry, mouse to look, E to interact, Esc to leave or pause. At a game, Space is the main action, 1 to 5 the others, + and − change the bet, and B lets you type it. You can also click the felt, the lever or the wheel.</p>'}<button class="x" data-go="back">Back</button>`),
-  settings: () => box('sheet', `<h2>Settings</h2><div class="set">${range('music', 'Music')}${range('sfx', 'Sound effects')}${range('ambient', 'Room noise')}${range('sens', 'Look sensitivity', 2.5, .1)}${check('flash', 'Flashing lights')}${check('bob', 'Camera movement while walking')}${check('invert', 'Invert up and down')}<label>Picture quality<select id="set-quality" data-set="quality">${['auto', 'low', 'medium', 'high'].map(q => `<option ${settings.quality === q ? 'selected' : ''} value="${q}">${q[0].toUpperCase() + q.slice(1)}</option>`).join('')}</select></label></div><button class="x" data-go="back">Back</button>`),
+  settings: () => box('sheet', `<h2>Settings</h2><div class="set">${range('music', 'Music')}${range('sfx', 'Sound effects')}${range('ambient', 'Room noise')}${range('sens', 'Look sensitivity', 2.5, .1)}${check('flash', 'Flashing lights')}${navigator.vibrate ? check('buzz', 'Vibration on wins') : ''}${check('bob', 'Camera movement while walking')}${check('invert', 'Invert up and down')}<label>Picture quality<select id="set-quality" data-set="quality">${['auto', 'low', 'medium', 'high'].map(q => `<option ${settings.quality === q ? 'selected' : ''} value="${q}">${q[0].toUpperCase() + q.slice(1)}</option>`).join('')}</select></label></div><button class="x" data-go="back">Back</button>`),
   records: () => box('sheet', `<h2>Personal records</h2>${records.level ? `<dl>${stat('Highest level', records.level)}${stat('Most earned in a run', money(records.earned))}${stat('Largest payout', money(records.payout))}${stat('Most quotas paid', records.quotas)}${stat('Longest run', time(records.longest))}${stat('Runs started', records.runs)}${stat('Games played', records.games)}</dl>` : '<p>Nothing here yet. Finish a run and it will be written down.</p>'}<button class="x" data-go="back">Back</button>`),
   confirmNew: () => { const s = hasSave(); box('sheet', `<h2>Start again?</h2><p>You have a run in progress at level ${s.level} with ${money(s.money)}. A new run replaces it.</p><div class="menu"><button class="main" data-go="new" data-v="yes">Start a new run</button><button data-go="back">Keep the old one</button></div>`); },
   quit: () => box('sheet', `<h2>Lights out</h2><p>Your run is saved on this device. You can close this page now.</p><button class="x" data-go="back">Stay a while</button>`),
@@ -116,7 +120,7 @@ ui.back = () => { stack.pop(); const p = stack.pop(); if (p) ui.open(...p); else
 ui.dismiss = () => { if (['offer', 'over'].includes(ui.modal)) return; stack.length > 1 ? ui.back() : GO.close(); };
 const GO = {
   pick: v => paintTree($('modal').firstChild, v), reroll: () => { if (rerollOffer()) { sfx('card'); VIEWS.offer(); } },
-  learn: v => { if (learnSkill(v)) { sfx('stamp'); ui.toast(skillById[v].name + ' is yours for good'); ui.treeCount(); paintTree($('modal').firstChild, v); } },
+  learn: v => { if (learnSkill(v)) { sfx('learn'); buzz([15, 40, 25]); ui.toast(skillById[v].name + ' is yours for good'); ui.treeCount(); paintTree($('modal').firstChild, v); } },
   close: () => { ui.close(); ui.hooks.resume(); }, back: () => ui.back(), view: v => ui.open(v), menu: () => { ui.close(); ui.hooks.menu(); },
   new: v => { if (v !== 'yes' && hasSave()) return ui.open('confirmNew'); ui.close(); ui.hooks.start(false); }, cont: () => { ui.close(); ui.hooks.start(true); },
   pay: async (v, b) => { b.disabled = true; const q = S.quota; if (!payQuota()) return; ui.close(); sfx('register'); ui.burst('PAID!', money(q), 'big'); await ui.hooks.paid(); ui.open('offer'); },
@@ -127,10 +131,11 @@ document.addEventListener('input', e => { const k = e.target.dataset?.set; if (!
 ui.treeCount = () => { $('mTree').textContent = treeLabel(); };
 ui.menu = () => { ui.treeCount(); const s = hasSave(); $('mCont').hidden = !s; if (s) $('mCont').querySelector('small').textContent = `Level ${s.level}, ${money(s.money)}`; };
 /* after every settled bet */
-let told = 0;
 ui.after = g => {
   ui.hud(); if (isBust()) { const why = endReason(); g.busy = true; setTimeout(() => ui.lose(why), 1700); return; }
-  if (S.money >= S.quota && told !== S.level) { told = S.level; setTimeout(() => S?.money >= S?.quota && ui.toast(`You have the quota. Pay ${money(S.quota)} at the cashier`), 1600); }
+  // The fanfare is for the win that crosses the line, once a level. Having the money already only gets the reminder.
+  const w = g.result ? g.result.total - g.result.staked : 0, crossed = w > 0 && S.money >= S.quota && S.money - w < S.quota && S.fanfare !== S.level; if (crossed) S.fanfare = S.level;
+  if (S.money >= S.quota && (crossed || S.told !== S.level)) { S.told = S.level; setTimeout(() => { if (!(S?.money >= S?.quota)) return; ui.toast(`You have the quota. Pay ${money(S.quota)} at the cashier`); if (crossed) { sfx('quota'); buzz([20, 50, 20, 50, 40]); } }, 1600); }
 };
 // The clock has reached zero and nothing is being played.
 ui.timeUp = () => { rescue(); if (S.left > 0) return; if (isBust()) return ui.lose(endReason()); if (!S.timeTold) { S.timeTold = true; ui.toast('Time is up. Pay the quota at the cashier'); ui.game?.refresh(); } };

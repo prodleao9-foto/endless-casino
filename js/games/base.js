@@ -2,7 +2,7 @@
 import * as T from '../three.js';
 import { S, stake, reckon, hold, settle, maxBet, blocked, canPlay, money, CONFIG } from '../state.js';
 import { ui } from '../ui.js';
-import { sfx } from '../audio.js';
+import { sfx, buzz } from '../audio.js';
 import { fx } from '../fx.js';
 import { tween, ease, wait } from '../build.js';
 import { world } from '../world.js';
@@ -22,18 +22,18 @@ export class Game {
   leave() { }
   canLeave() { return !this.busy; }
   refresh() { if (ui.game === this) ui.panel(this); }
-  betRow() { return { value: this.bet, max: Math.max(5, Math.min(this.cap(), Math.floor(S.money / 5) * 5)), cap: this.cap(), set: v => { this.bet = v; this.clamp(); this.result = null; sfx('chip'); this.onBet?.(); this.refresh(); } }; }
+  betRow() { return { value: this.bet, max: Math.max(5, Math.min(this.cap(), Math.floor(S.money / 5) * 5)), cap: this.cap(), set: v => { this.bet = v; this.clamp(); this.result = null; sfx('chip', this.bet / Math.max(5, this.betRow().max)); this.onBet?.(); this.refresh(); } }; }
   step(dir) { const b = this.betRow(), l = STEPS.filter(s => s < b.max).concat(b.max); const n = dir > 0 ? l.find(s => s > this.bet) : l.filter(s => s < this.bet).pop(); if (n) b.set(n); }
-  take(amt, pending) { const no = canPlay(this.id, amt); if (no) { ui.toast(no); return false; } this.result = null; this.busy = true; stake(this.id, amt, pending); return true; }
+  take(amt, pending) { const no = canPlay(this.id, amt); if (no) { ui.toast(no); return false; } this.result = null; this.busy = true; sfx('go'); stake(this.id, amt, pending); return true; }
   lock(staked, gross) { const r = reckon(this.id, staked, gross, { vip: this.vip }); hold(r); return r; }
   // Pay out, celebrate in proportion, and print the sum.
   pay(r, lines, o = {}) {
     settle(r); this.busy = false; const win = r.total - r.staked;
     this.result = { lines, notes: r.notes, staked: r.staked, total: r.total, title: o.title || (win > 0 ? 'You win' : win === 0 ? 'Bet returned' : 'No win') };
     const x = r.total / Math.max(1, r.staked);
-    if (o.jackpot) { ui.burst('JACKPOT!', '+' + money(win), 'big'); sfx('sting', [this.voice, 2]); this.party(2); }
-    else if (win > 0 && x >= 8) { ui.burst(o.shout || this.theme.big, '+' + money(win), 'big'); sfx('sting', [this.voice, 1]); this.party(1); }
-    else if (win > 0) { ui.burst(o.shout || 'WIN!', '+' + money(win), 'win'); sfx('sting', [this.voice, 0]); this.party(0); }
+    if (o.jackpot) { ui.burst('JACKPOT!', '+' + money(win), 'big'); sfx('sting', [this.voice, 2, S.streak]); this.party(2); }
+    else if (win > 0 && x >= 8) { ui.burst(o.shout || this.theme.big, '+' + money(win), 'big'); sfx('sting', [this.voice, 1, S.streak]); this.party(1); }
+    else if (win > 0) { ui.burst(o.shout || 'WIN!', '+' + money(win), 'win'); sfx('sting', [this.voice, 0, S.streak]); this.party(0); }
     else if (win < 0 && o.quiet !== true) { sfx('lose'); if (o.shout) ui.burst(o.shout, money(win), 'bad'); }
     if (win > 0) { const n = Math.min(80, 8 + Math.round(x * 5)); fx.coins(this.coinAt ? this.coinAt() : this.world(0, 1.05, .2), n, this.group.rotation.y); if (this.tray) this.payChips(r.total); }
     else if (win < 0) (this.dealer || this.host)?.react('lose');
@@ -41,6 +41,7 @@ export class Game {
   }
   // Celebration in proportion to a real profit. size 0: a win, 1: eight times or more, 2: the jackpot.
   party(size) {
+    sfx('win', [size, S.streak]); ui.tally(size); buzz([[18], [25, 45, 45], [40, 50, 40, 50, 120]][size]);
     const p = this.coinAt ? this.coinAt() : this.world(0, 1.05, .2), t = this.theme; fx.flare(p, t.b, 1.1 + size * .9, .5 + size * .25); fx.confetti(p, t.bits, [12, 60, 130][size], [1.6, 2.7, 3.4][size]);
     (this.dealer || this.host)?.react(size ? 'big' : 'win'); world.react(p, size ? 'big' : 'win', [2, 5, 12][size], [4, 7, 14][size]); if (size) { fx.punch(size > 1 ? 1 : .6); setTimeout(() => sfx('cheer'), 350); }
     if (size > 1) { fx.coins(p, 70, this.group.rotation.y, 1.9); for (let i = 1; i < 4; i++) setTimeout(() => { fx.confetti(p, t.bits, 50, 3.2); fx.flare(p, i % 2 ? t.a : t.b, 2.6, .7); }, i * 620); }

@@ -56,7 +56,8 @@ export function plane(w, h, tex, o = {}) {
 export const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 export function texture(w, h, draw, o = {}) {
   const c = canvas(w, h), g = c.getContext('2d'); draw(g, w, h);
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 6; if (o.repeat) t.wrapS = t.wrapT = T.RepeatWrapping;
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 16; // sharp floors and felt at a slant; three.js lowers it to what the device has
+  if (o.repeat) t.wrapS = t.wrapT = T.RepeatWrapping;
   t.redraw = f => { (f || draw)(g, w, h); t.needsUpdate = true; }; t.g = g; return t;
 }
 /* small animation helpers, driven by the main loop */

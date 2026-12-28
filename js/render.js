@@ -3,7 +3,7 @@ import * as T from './three.js';
 import { settings } from './state.js';
 export let renderer, scene, camera;
 export const juice = { punch: 0, tint: new T.Color(0x8a2440) }; // comic impact, 0 to 1, and the colour of the room you are in
-let rt, post, postScene, postCam, dpr = 1;
+let rt, inked, post, smooth, postMesh, postScene, postCam;
 export const view = { shift: 0, shiftTo: 0, sx: 0, sxTo: 0, w: 1, h: 1, portrait: false };
 const VS = `varying vec2 v0; void main(){ v0 = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 const FS = `
@@ -43,6 +43,30 @@ void main(){
   col = mix(col, vec3(L)*vec3(.5,.22,.28), hush);
   gl_FragColor = vec4(col, 1.);
 }`;
+// Second pass, at the screen's own resolution: smooths the stair-steps off every ink line (FXAA, following each edge
+// to its ends), then puts back a little crispness inside surfaces.
+const FS2 = `
+precision highp float; varying vec2 v0; uniform sampler2D tC; uniform vec2 px; uniform float crisp;
+float lum(vec3 c){ return dot(c, vec3(.299,.587,.114)); }
+vec3 at(vec2 p){ return texture2D(tC, p).rgb; }
+void main(){
+  vec3 c = at(v0); float m = lum(c);
+  vec3 cn = at(v0+vec2(0.,px.y)), cs = at(v0-vec2(0.,px.y)), ce = at(v0+vec2(px.x,0.)), cw = at(v0-vec2(px.x,0.));
+  float n = lum(cn), s = lum(cs), e = lum(ce), w = lum(cw), hi = max(m, max(max(n,s),max(e,w))), lo = min(m, min(min(n,s),min(e,w))), range = hi - lo;
+  if (range < max(.045, hi*.11)) { gl_FragColor = vec4(clamp(c + (c - (cn+cs+ce+cw)*.25)*crisp, 0., 1.), 1.); return; }
+  float nw = lum(at(v0+px*vec2(-1.,1.))), ne = lum(at(v0+px)), sw = lum(at(v0-px)), se = lum(at(v0+px*vec2(1.,-1.)));
+  float eh = abs(nw+sw-2.*w) + 2.*abs(n+s-2.*m) + abs(ne+se-2.*e), ev = abs(nw+ne-2.*n) + 2.*abs(w+e-2.*m) + abs(sw+se-2.*s);
+  bool h = eh >= ev; float a = h ? s : w, b = h ? n : e, ga = abs(a-m), gb = abs(b-m), g = .25*max(ga,gb), st = h ? px.y : px.x, mean;
+  if (ga >= gb) { st = -st; mean = .5*(a+m); } else mean = .5*(b+m);
+  vec2 q = v0, o = h ? vec2(px.x,0.) : vec2(0.,px.y); if (h) q.y += st*.5; else q.x += st*.5;
+  vec2 p1 = q - o, p2 = q + o; float l1 = lum(at(p1))-mean, l2 = lum(at(p2))-mean; bool d1 = abs(l1) >= g, d2 = abs(l2) >= g;
+  for (int i = 0; i < 9; i++) { if (d1 && d2) break; float k = i < 4 ? 1. : i < 7 ? 2. : 4.;
+    if (!d1) { p1 -= o*k; l1 = lum(at(p1))-mean; d1 = abs(l1) >= g; } if (!d2) { p2 += o*k; l2 = lum(at(p2))-mean; d2 = abs(l2) >= g; } }
+  float t1 = h ? v0.x-p1.x : v0.y-p1.y, t2 = h ? p2.x-v0.x : p2.y-v0.y; bool one = t1 < t2;
+  float off = ((one ? l1 : l2) < 0.) != (m < mean) ? .5 - min(t1,t2)/(t1+t2) : 0.;
+  float sub = clamp(abs((2.*(n+s+e+w)+nw+ne+sw+se)/12. - m)/range, 0., 1.); sub = sub*sub*(3.-2.*sub); off = max(off, sub*sub*.6);
+  vec2 r = v0; if (h) r.y += off*st; else r.x += off*st; gl_FragColor = vec4(at(r), 1.);
+}`;
 export function initRender(canvas) {
   renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.__test });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
@@ -51,31 +75,36 @@ export function initRender(canvas) {
   camera = new T.PerspectiveCamera(66, 1, .06, 70); camera.rotation.order = 'YXZ'; scene.add(camera);
   post = new T.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, depthTest: false, depthWrite: false,
     uniforms: { tC: { value: null }, tD: { value: null }, px: { value: new T.Vector2() }, near: { value: .06 }, far: { value: 70 }, pix: { value: .001 }, scale: { value: 1 }, time: { value: 0 }, hush: { value: 0 }, punch: { value: 0 }, tint: { value: juice.tint } } });
+  smooth = new T.ShaderMaterial({ vertexShader: VS, fragmentShader: FS2, depthTest: false, depthWrite: false, uniforms: { tC: { value: null }, px: { value: new T.Vector2() }, crisp: { value: .22 } } });
   postScene = new T.Scene(); postCam = new T.Camera();
-  const m = new T.Mesh(new T.PlaneGeometry(2, 2), post); m.frustumCulled = false; postScene.add(m);
+  postMesh = new T.Mesh(new T.PlaneGeometry(2, 2), post); postMesh.frustumCulled = false; postScene.add(postMesh);
   resize(); addEventListener('resize', resize);
 }
 let autoScale = 1;
 export function resize() {
   const w = view.w = innerWidth, h = view.h = innerHeight; view.portrait = w < h * .9;
-  const q = settings.quality, small = Math.min(w, h) < 600;
-  const base = q === 'low' ? .85 : q === 'medium' ? 1.15 : q === 'high' ? 2 : (small ? 1.5 : 1.35);
-  dpr = Math.min(devicePixelRatio || 1, base) * (q === 'auto' ? autoScale : 1);
-  renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
+  // [sharpest pixel ratio, most pixels to draw]. The canvas itself always matches the screen, up to 2 pixels per point.
+  const q = settings.quality, [top, budget] = { low: [1, 1.2e6], medium: [1.5, 2.4e6], high: [2, 9e6], auto: [2, 4.2e6] }[q] || [2, 4.2e6], own = devicePixelRatio || 1;
+  const dpr = Math.max(.7, Math.min(own, top, Math.max(1, Math.sqrt(budget / (w * h)))) * (q === 'auto' ? autoScale : 1));
+  renderer.setPixelRatio(q === 'low' ? dpr : Math.max(dpr, Math.min(own, 2))); renderer.setSize(w, h, false);
   const W = Math.floor(w * dpr), H = Math.floor(h * dpr);
   rt?.dispose(); rt?.depthTexture?.dispose();
   rt = new T.WebGLRenderTarget(W, H, { type: T.HalfFloatType, samples: q === 'low' ? 0 : 4, depthTexture: new T.DepthTexture(W, H, T.UnsignedIntType) });
+  inked?.dispose(); inked = new T.WebGLRenderTarget(W, H, { depthBuffer: false }); smooth.uniforms.tC.value = inked.texture; smooth.uniforms.px.value.set(1 / W, 1 / H);
   post.uniforms.tC.value = rt.texture; post.uniforms.tD.value = rt.depthTexture;
   post.uniforms.px.value.set(1 / W, 1 / H); post.uniforms.scale.value = Math.max(.75, H / (view.portrait ? 1100 : 900));
   camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 // If a device struggles, quietly draw fewer pixels.
-let acc = 0, cnt = 0;
+// If fewer pixels do not make it faster, the pixels were not the problem (battery savers hold phones at 30), so go back.
+let acc = 0, cnt = 0, slow = 0, before = null;
 export function watchFps(dt) {
   if (settings.quality !== 'auto' || dt > .5) return;
   acc += dt; if (++cnt < 90) return;
   const f = cnt / acc; acc = cnt = 0;
-  if (f < 34 && autoScale > .55) { autoScale *= .85; resize(); }
+  if (before) { const b = before; before = null; if (f < b.f * 1.12) { autoScale = b.scale; slow = -1e9; return resize(); } }
+  slow = f < 36 ? slow + 1 : Math.min(slow, 0); // two slow spells in a row, so a hiccup while loading does not count
+  if (slow > 1 && autoScale > .5) { before = { f, scale: autoScale }; slow = 0; autoScale *= .75; resize(); }
 }
 export const hush = v => post.uniforms.hush.value = v;
 export function draw(t) {
@@ -84,5 +113,6 @@ export function draw(t) {
   if (Math.abs(view.shift) > .5 || view.sx > .5) camera.setViewOffset(view.w, view.h, view.sx, view.shift, view.w, view.h); else if (camera.view?.enabled) camera.clearViewOffset();
   post.uniforms.time.value = t; post.uniforms.punch.value = juice.punch; post.uniforms.pix.value = 2 * Math.tan(camera.fov * Math.PI / 360) / rt.height;
   renderer.setRenderTarget(rt); renderer.render(scene, camera);
-  renderer.setRenderTarget(null); renderer.render(postScene, postCam);
+  postMesh.material = post; renderer.setRenderTarget(inked); renderer.render(postScene, postCam);
+  postMesh.material = smooth; renderer.setRenderTarget(null); renderer.render(postScene, postCam);
 }

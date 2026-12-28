@@ -14,7 +14,7 @@ const subs = {};
 export const on = (e, f) => (subs[e] ||= []).push(f);
 export const emit = (e, d) => (subs[e] || []).forEach(f => f(d));
 
-export const settings = Object.assign({ music: .5, sfx: .8, ambient: .5, flash: true, sens: 1, invert: false, bob: true, quality: 'auto' }, store.get(SET) || {});
+export const settings = Object.assign({ music: .5, sfx: .8, ambient: .5, flash: true, buzz: true, sens: 1, invert: false, bob: true, quality: 'auto' }, store.get(SET) || {});
 export const saveSettings = () => { store.set(SET, settings); emit('settings'); };
 export const records = Object.assign({ level: 0, earned: 0, payout: 0, quotas: 0, runs: 0, games: 0, longest: 0 }, store.get(REC) || {});
 
