@@ -172,7 +172,7 @@ export function scoreBlackjack(hands, dealer, mod = () => 0, bjPays = 1.5) {
 }
 
 /* ---------- Baccarat ---------- */
-export const BACCARAT = { player: { pays: 1, label: '1 to 1' }, tie: { pays: 8, label: '8 to 1' }, banker: { pays: .95, label: '0.95 to 1' } };
+export const BACCARAT = { player: { pays: 1, label: '1 to 1' }, tie: { pays: 9, label: '9 to 1' }, banker: { pays: .95, label: '0.95 to 1' } };
 export const baccaratValue = cards => cards.reduce((t, c) => t + (c.r > 8 ? 0 : c.r + 1), 0) % 10;
 // Deals a whole round from the end of `d`: Player, Banker, Player, Banker, then the third cards.
 export function playBaccarat(d) {
@@ -183,10 +183,12 @@ export function playBaccarat(d) {
   if (b <= 2 || b === 3 && t !== 8 || b === 4 && t >= 2 && t <= 7 || b === 5 && t >= 4 && t <= 7 || b === 6 && (t === 6 || t === 7)) banker.push(d.pop());
   return { player, banker };
 }
-export function scoreBaccarat(side, player, banker, stake) {
+// `cents` is what earlier Banker wins left over. Payouts are whole dollars, and the rest waits for the next win.
+export function scoreBaccarat(side, player, banker, stake, cents = 0) {
   const p = baccaratValue(player), b = baccaratValue(banker), winner = p > b ? 'player' : b > p ? 'banker' : 'tie';
-  const gross = side === winner ? stake + Math.floor(stake * BACCARAT[side].pays) : winner === 'tie' ? stake : 0;
-  return { gross, winner };
+  if (side !== winner) return { gross: winner === 'tie' ? stake : 0, winner, cents };
+  const due = Math.round(stake * BACCARAT[side].pays * 100) + cents, whole = Math.floor(due / 100);
+  return { gross: stake + whole, winner, cents: due - whole * 100 };
 }
 
 /* ---------- High or Low ---------- */

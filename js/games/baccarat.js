@@ -3,7 +3,7 @@ import { Game, Card, chips, slide, clean } from './base.js';
 import { cardTable, SHOE, TY } from './blackjack.js';
 import { wait } from '../build.js';
 import { deck, baccaratValue, playBaccarat, scoreBaccarat, BACCARAT } from '../rules.js';
-import { money } from '../state.js';
+import { S, money } from '../state.js';
 import { sfx } from '../audio.js';
 import { ui } from '../ui.js';
 import { person } from '../people.js';
@@ -43,7 +43,7 @@ export class Baccarat extends Game {
   async start() {
     if (this.busy) return; this.clamp(); const bet = this.bet, side = this.side; if (!this.take(bet)) return;
     // no choices after the deal, so the whole round is settled first and then shown
-    const { player, banker } = playBaccarat(deck(8)), sc = scoreBaccarat(side, player, banker, bet), r = this.lock(bet, sc.gross);
+    const { player, banker } = playBaccarat(deck(8)), sc = scoreBaccarat(side, player, banker, bet, S.cents); S.cents = sc.cents; const r = this.lock(bet, sc.gross);
     this.reset(); this.place(); this.hands = { player: [], banker: [] }; const obj = { player: [], banker: [] }; sfx('shuffle'); this.refresh(); await wait(.45);
     for (let i = 0; i < 3; i++) for (const s of ['player', 'banker']) { const c = { player, banker }[s][i]; if (!c) continue; if (i === 2) await wait(.3); obj[s].push(await this.card(s, c)); }
     await wait(.35); (sc.winner === 'tie' ? [...obj.player, ...obj.banker] : obj[sc.winner]).forEach((c, j) => c.hop(j * .07)); await wait(.4);
@@ -57,7 +57,7 @@ export class Baccarat extends Game {
     return { ...base, bet: this.betRow(), buttons: [{ t: 'Deal', go: () => this.start(), main: true }, ...SIDES.map(s => ({ t: NAME[s], small: BACCARAT[s].label, on: s === this.side, go: () => this.choose(s) }))] };
   }
   rules() {
-    return `<p>Two hands are dealt, called Player and Banker. Bet on which one finishes closer to 9, or on a tie. You can back either hand: Player is only a name.</p><table>${SIDES.map(s => `<tr><td>${NAME[s]}</td><td>${BACCARAT[s].label}</td></tr>`).join('')}</table><p>Aces count 1, tens and face cards count 0, and only the last digit of the sum matters, so 7 and 8 make 5. On a tie, Player and Banker bets are returned. The Banker pays 5% less because it wins slightly more often, rounded down to the dollar.</p><p>Third cards follow fixed rules. If either hand has 8 or 9 after two cards, nobody draws. Otherwise Player draws on 0 to 5. Banker draws on 0 to 5 if Player stood. If Player drew, Banker always draws on 0 to 2, always stands on 7, and in between it depends on Player’s third card. Eight decks, shuffled before every round.</p>`;
+    return `<p>Two hands are dealt, called Player and Banker. Bet on which one finishes closer to 9, or on a tie. You can back either hand: Player is only a name.</p><table>${SIDES.map(s => `<tr><td>${NAME[s]}</td><td>${BACCARAT[s].label}</td></tr>`).join('')}</table><p>Aces count 1, tens and face cards count 0, and only the last digit of the sum matters, so 7 and 8 make 5. On a tie, Player and Banker bets are returned. The Banker pays 5% less because it wins slightly more often. Payouts are in whole dollars, and any cents are added to your next Banker win.</p><p>Third cards follow fixed rules. If either hand has 8 or 9 after two cards, nobody draws. Otherwise Player draws on 0 to 5. Banker draws on 0 to 5 if Player stood. If Player drew, Banker always draws on 0 to 2, always stands on 7, and in between it depends on Player’s third card. Eight decks, shuffled before every round.</p>`;
   }
   update(dt) { this.dealer.update(dt, ui.eye); }
 }

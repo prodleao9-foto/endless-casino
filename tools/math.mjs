@@ -25,4 +25,4 @@ const w=R.wheelWedges();console.log('wheel',w.length,w.reduce((s,x)=>s+(x==='A'?
 {const left=Array.from({length:10},(_,v)=>v?32:128),q={player:0,banker:0,tie:0},c=Array(6);
  (function go(i,p){if(i===6){q[R.scoreBaccarat('tie',...Object.values(R.playBaccarat(c.map(v=>({r:v?v-1:12})))),1).winner]+=p;return}
   for(let v=0;v<10;v++){if(!left[v])continue;const n=left[v]--;c[5-i]=v;go(i+1,p*n/(416-i));left[v]++}})(0,1);
- const f=x=>x.toFixed(4);console.log('baccarat wins: player',f(q.player),'banker',f(q.banker),'tie',f(q.tie),'| return: player',f(2*q.player+q.tie),'banker',f(1.95*q.banker+q.tie),'banker on $25',f(48/25*q.banker+q.tie),'tie',f(9*q.tie))}
+ const f=x=>x.toFixed(4);console.log('baccarat wins: player',f(q.player),'banker',f(q.banker),'tie',f(q.tie),'| return: player',f(2*q.player+q.tie),'banker',f(1.95*q.banker+q.tie),'tie',f(10*q.tie))}
