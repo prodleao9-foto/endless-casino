@@ -12,8 +12,13 @@ const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"
 export const touch = matchMedia('(pointer: coarse)').matches;
 export const ui = { game: null, eye: { x: 0, y: 0, z: 0 }, modal: null, hooks: {}, panelH: 0 };
 let shown = 0, had = 1e12, tmr, htmr;
-ui.hud = () => { if (!S) return; $('hQuota').textContent = money(S.quota); $('hLevel').textContent = S.level; if (S.money > had) { const c = $('hMoney').parentNode; c.classList.remove('up'); void c.offsetWidth; c.classList.add('up'); } had = S.money; const a = $('hActs'); a.textContent = S.actions; a.parentNode.classList.toggle('low', S.actions <= 3); $('hMoney').parentNode.classList.toggle('ok', S.money >= S.quota); };
-ui.tick = dt => { if (!S) return; const d = S.money - shown; if (d) { shown = Math.abs(d) < 1 ? S.money : shown + d * Math.min(1, dt * 9); $('hMoney').textContent = money(shown); } };
+ui.hud = () => {
+  if (!S) return; const m = $('hMoney'), ok = S.money >= S.quota; $('hLevel').textContent = S.level; $('hActs').textContent = S.actions; $('hLeft').lastElementChild.textContent = S.actions === 1 ? 'action' : 'actions'; $('hLeft').classList.toggle('low', S.actions <= 3);
+  $('hQuota').textContent = `Quota ${money(S.quota)}${ok ? ' ready' : ''}`; $('hud').classList.toggle('ok', ok); fill();
+  if (S.money > had) { m.classList.remove('up'); void m.offsetWidth; m.classList.add('up'); } had = S.money;
+};
+const fill = () => { const k = Math.max(0, Math.min(1, shown / S.quota)), b = $('hBar'), p = Math.floor(k * 100); b.firstElementChild.style.width = k * 100 + '%'; if (b.ariaValueNow !== String(p)) b.ariaValueNow = String(p); }; // follows the counting money
+ui.tick = dt => { if (!S) return; const d = S.money - shown; if (d) { shown = Math.abs(d) < 1 ? S.money : shown + d * Math.min(1, dt * 9); $('hMoney').textContent = money(shown); fill(); } };
 ui.snap = () => { shown = S ? S.money : 0; $('hMoney').textContent = money(shown); ui.hud(); };
 ui.show = m => { document.body.dataset.mode = m; };
 ui.prompt = (t, why) => { const p = $('prompt'), k = t ? t + '|' + (why || '') : ''; if (p.dataset.k === k) return; p.dataset.k = k; p.hidden = !t; if (t) { $('pText').textContent = why ? `${t.replace(/^Play /, '')}: ${why}` : t; p.disabled = !!why; } };
@@ -25,15 +30,19 @@ ui.burst = (t, sub, kind = 'win') => { // comic lettering, one at a time
 };
 /* ---- control strip for the game being played ---- */
 let acts = [];
+const glyph = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`, ICON = { fast: glyph('<path d="M4 6l7 6-7 6zM13 6l7 6-7 6z"/>'), rules: glyph('<circle cx="12" cy="12" r="9.5"/><path d="M9.2 9.4a2.9 2.9 0 1 1 4.3 2.6c-1 .5-1.5 1-1.5 2M12 17.3v.1"/>'), leave: glyph('<path d="M10 3.5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h4M10 12h11M17 7.8l4.2 4.2-4.2 4.2"/>') };
 ui.panel = g => {
-  const d = g.desc(), r = g.result, P = $('panel'); acts = d.buttons || []; let h = `<header><h2>${esc(g.name[0].toUpperCase() + g.name.slice(1))}</h2><button id="bRules">Rules</button><button id="bLeave" ${g.canLeave() ? '' : 'disabled'}>Leave</button></header>`;
-  if (d.score) h += `<div class="score">${d.score.map(([k, v, on]) => `<span class="${on ? 'on' : ''}">${esc(k)} <b>${esc(v || '–')}</b></span>`).join('')}</div>`;
+  const d = g.desc(), r = g.result, P = $('panel'), idle = g.busy && !(d.buttons || []).length, fast = `<button id="bFast">Speed up${touch ? '' : '<kbd>Space</kbd>'}</button>`; acts = d.buttons || [];
+  // mid-round the score, or the chips on the felt, take the title's place
+  let h = `<header>${d.score ? `<div class="score">${d.score.map(([k, v, on]) => `<span class="${on ? 'on' : ''}">${esc(k)} <b>${esc(v || '–')}</b></span>`).join('')}</div>` : d.sub && !r ? `<p class="sub">${esc(d.sub)}</p>` : `<h2>${esc(g.name[0].toUpperCase() + g.name.slice(1))}</h2>`}${idle && !d.score ? `<button id="bFast" class="ico" aria-label="Speed up" title="Speed up">${ICON.fast}</button>` : ''}<button id="bRules" class="ico" aria-label="Rules" title="Rules">${ICON.rules}</button><button id="bLeave" class="ico" aria-label="Leave" title="Leave" ${g.canLeave() ? '' : 'disabled'}>${ICON.leave}</button></header>`;
   if (r) { const w = r.total - r.staked; h += `<div class="res ${w > 0 ? 'win' : w < 0 ? 'lose' : ''}"><b>${esc(r.title)}</b><b>${w > 0 ? '+' : ''}${money(w)}</b>${[...r.lines, ...r.notes.map(n => `${n.label}: +${money(n.v)}`)].slice(0, 6).map(l => `<small>${esc(l)}</small>`).join('')}</div>`; }
-  else if (d.sub) h += `<p class="sub">${esc(d.sub)}</p>`;
-  if (g.busy && !acts.length) h += `<div class="row"><button id="bFast" class="wide">${touch ? 'Tap to speed up' : 'Speed up (Space)'}</button></div>`;
-  if (d.bet && !g.busy) h += `<div class="row bet"><button data-b="-1" aria-label="Lower bet">−</button><output>${d.betLabel || 'Bet'} <b>${money(d.bet.value)}</b></output><button data-b="1" aria-label="Raise bet">+</button><button data-b="max">Max ${money(d.bet.max)}</button></div>`;
-  if (acts.length) h += `<div class="row acts">${acts.map((b, i) => `<button data-a="${i}" class="${b.main ? 'main' : ''}" ${b.off ? 'disabled' : ''}>${esc(b.t)}${b.small ? `<small>${esc(b.small)}</small>` : ''}${touch ? '' : `<kbd>${b.main ? 'Space' : i + 1}</kbd>`}</button>`).join('')}</div>`;
-  P.innerHTML = h; P.hidden = false; P.style.setProperty('--panel', g.theme.panel); ui.panelH = P.offsetHeight; if (r && !g.busy) $('panel').classList.add('done'); else $('panel').classList.remove('done');
+  const row = (cls, html) => `<div class="row ${cls}">${html}</div>`; let c = '';
+  if (d.bet && !g.busy) c += row('bet', `<button data-b="-1" aria-label="Lower bet">−</button><output><small>${d.betLabel || 'Bet'}</small><b>${money(d.bet.value)}</b></output><button data-b="1" aria-label="Raise bet">+</button><button data-b="max" aria-label="Maximum, ${money(d.bet.max)}">MAX</button>`);
+  if (acts.length) c += row('acts' + (acts.length > 1 ? ' many' : ''), acts.map((b, i) => `<button data-a="${i}" class="${b.main ? 'main' : ''}" ${b.off ? 'disabled' : ''}><span>${esc(b.t)}${touch ? '' : `<kbd>${b.main ? 'Space' : i + 1}</kbd>`}</span>${b.small ? `<small>${esc(b.small)}</small>` : ''}</button>`).join(''));
+  else if (idle && d.score) c += row('acts', fast); // same height as the choices, so the strip holds still between cards
+  if (c) h += `<div class="ctl">${c}</div>`;
+  P.innerHTML = h; P.hidden = false; P.style.setProperty('--panel', g.theme.panel); if (!idle || !ui.panelH) ui.panelH = P.offsetHeight; // the camera keeps its framing while the strip is folded
+  P.classList.toggle('done', !!r && !g.busy);
 };
 ui.closePanel = () => { $('panel').hidden = true; ui.panelH = 0; acts = []; };
 ui.key = c => { const g = ui.game; if (!g) return; if (c === 'Space' || c === 'Enter') { if (g.busy && !acts.length) return ui.hooks.fast(); const m = acts.find(b => b.main && !b.off); m?.go(); } else if (/^Digit\d/.test(c)) { const b = acts[+c[5] - 1]; if (b && !b.off) b.go(); } else if (c === 'Minus' || c === 'ArrowDown' || c === 'ArrowLeft') !g.busy && g.step(-1); else if (c === 'Equal' || c === 'ArrowUp' || c === 'ArrowRight') !g.busy && g.step(1); };

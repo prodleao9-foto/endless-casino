@@ -14,12 +14,12 @@
 <canvas id="view" aria-label="The casino, seen in first person"></canvas>
 <div id="shade"></div>
 <div id="hud">
-  <div class="cell cash"><small>Money</small><b id="hMoney">$0</b></div>
-  <div class="cell"><small>Quota</small><b id="hQuota">$0</b></div>
-  <div class="cell"><small>Level</small><b id="hLevel">1</b></div>
-  <div class="cell"><small>Actions</small><b id="hActs">0</b></div>
-  <button id="bPause" aria-label="Pause"><span></span><span></span></button>
+  <b id="hMoney" aria-label="Money">$0</b>
+  <div class="mini"><span>Level <b id="hLevel">1</b></span><span id="hLeft"><b id="hActs">0</b> <i>actions</i></span></div>
+  <div id="hBar" role="progressbar" aria-label="Quota progress" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+  <small id="hQuota">Quota $0</small>
 </div>
+<button id="bPause" aria-label="Pause"><span></span><span></span></button>
 <div id="dot"></div>
 <button id="prompt" hidden><kbd>E</kbd><span id="pText"></span></button>
 <div id="stick"><i></i></div>

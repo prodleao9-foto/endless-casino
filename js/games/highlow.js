@@ -38,7 +38,7 @@ export class HighLow extends Game {
   cash() { if (this.live && this.n) { this.live = false; this.done(this.mult); } }
   async done(m, shout) { this.live = false; const r = this.lock(this.staked, this.staked * m); await wait(.4); await Promise.all(this.stacks.map(s => slide(s, 0, TY + .03, m ? .95 : -.4))); this.pay(r, [m ? `${money(this.staked)} × ${m.toFixed(2)} after ${this.n} correct` : `Wrong on call ${this.n}`], { shout, title: m ? null : shout === 'SAME!' ? 'Same card loses' : 'Wrong call' }); }
   desc() {
-    if (!this.busy) return { sub: this.gauntlet ? `Four calls in a row pays ${this.gauntletPays()} times your stake.` : 'Call the next card. Ride your multiplier or cash out.', bet: this.betRow(), buttons: [{ t: this.goLabel('Deal'), go: () => this.start(), main: true }] };
+    if (!this.busy) return { bet: this.betRow(), buttons: [{ t: this.goLabel('Deal'), go: () => this.start(), main: true }] };
     const o = this.live && highLowOdds(this.now.c, this.deck, mod), pc = p => Math.round(p * 100) + '%', g = this.gauntlet;
     return { score: this.now ? [['Card', RANKS[this.now.c.r]], g ? ['Correct', `${this.n} of ${CONFIG.gauntlet.calls}`] : ['Worth', money(this.staked * this.mult)]] : null,
       buttons: !o ? [] : [{ t: 'Lower', small: `${pc(o.pLo)}${g ? '' : ', ×' + o.lo.toFixed(2)}`, go: () => this.call(false), off: !o.lo }, { t: 'Higher', small: `${pc(o.pHi)}${g ? '' : ', ×' + o.hi.toFixed(2)}`, go: () => this.call(true), off: !o.hi }, ...(g ? [] : [{ t: 'Cash out', small: money(this.staked * this.mult), go: () => this.cash(), off: !this.n, main: true }])] };

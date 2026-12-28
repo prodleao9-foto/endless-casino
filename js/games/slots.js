@@ -70,7 +70,7 @@ export class Slot extends Game {
   leave() { this.lines.forEach(l => l.visible = false); if (cells) cells.visible = false; this.scr.material.map = this.A.idle; }
   say(b) { this.own.redraw(g => screen(g, this.A.L, money(this.bet), b || 'PULL')); }
   onBet() { this.say(); }
-  desc() { const d = SLOTS[this.type]; return { sub: d.blurb, bet: this.betRow(), buttons: this.busy ? [] : [{ t: this.goLabel('Pull the lever'), go: () => this.spin(), main: true }] }; }
+  desc() { return { bet: this.betRow(), buttons: this.busy ? [] : [{ t: this.goLabel('Pull the lever'), go: () => this.spin(), main: true }] }; }
   rules() {
     const d = SLOTS[this.type], w = mod('wild') && !d.pays.WWW ? { WWW: 100 } : {};
     return `<p>${d.blurb}</p><table>${Object.entries({ ...d.pays, ...w }).map(([k, v]) => `<tr><td>${[...k].map(s => SYMBOL_NAMES[s]).join(', ')}</td><td>${v === 'jackpot' ? S.jackpot + ' (growing)' : v}× ${d.lines > 1 ? 'line bet' : 'bet'}</td></tr>`).join('')}</table>` +
