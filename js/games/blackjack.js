@@ -21,7 +21,7 @@ export class Blackjack extends Game {
   constructor(o) {
     super({ id: 'blackjack', name: o.vip ? 'High-limit Blackjack' : 'Blackjack', ...o }); this.front = 1.45; const G = this.group;
     cardTable(G, g => { g.clearRect(0, 0, 1024, 640); arcText(g, `Blackjack pays ${this.bjPays() === 2 ? '2 to 1' : '3 to 2'}`, 512, -140, 470, 58, 'Shrikhand, Georgia', '#ffd36b'); arcText(g, 'Dealer stands on all 17s', 512, -140, 408, 34, '"Barlow Condensed", Impact', '#d9f0d2', 1.05); g.lineWidth = 6; g.strokeStyle = 'rgba(255,238,196,.8)'; g.beginPath(); g.arc(512, 590, 34, 0, 7); g.stroke(); }, o.vip ? C.plum : C.felt);
-    this.dealer = person({ kind: 'dealer', lady: !o.vip, suit: o.vip ? C.black : C.burg, shirt: C.white, tie: C.gold, hat: false }); this.dealer.root.position.set(0, 0, -.82); G.add(this.dealer.root); this.hands = []; this.dealt = []; this.D = []; this.stacks = []; this.turn = -1;
+    this.dealer = person({ kind: 'dealer', lady: !o.vip, suit: o.vip ? C.black : C.burg, shirt: C.white, tie: C.gold, hat: false }); this.dealer.root.position.set(0, 0, -.82); G.add(this.dealer.root); this.tray = true; this.hands = []; this.dealt = []; this.D = []; this.stacks = []; this.turn = -1;
   }
   bjPays() { return this.vip ? 2 : 1.5; }
   view() { return { p: this.world(0, 1.86, 1.02), l: this.world(0, .87, .17), hw: .66, hh: .6 }; }
@@ -48,7 +48,7 @@ export class Blackjack extends Game {
   async end() {
     this.turn = -1; this.refresh(); const live = this.hands.some(h => { const v = handValue(h.cards).total; return v <= 21 && !(isBlackjack(h.cards) && !h.split); });
     this.dealer.deal(); await this.dobj[1].show(.35); this.hole = false; this.refresh(); await wait(.35); if (live) while (handValue(this.D).total < 17) { await this.dhit(); this.refresh(); await wait(.25); }
-    const st = this.hands.reduce((s, h) => s + h.stake, 0), sc = scoreBlackjack(this.hands, this.D, mod, this.bjPays()), r = this.lock(st, sc.gross); await wait(.45); const won = sc.gross > 0; await Promise.all(this.stacks.map(s => slide(s, s.position.x, TY + .03, won ? .95 : -.4, .4)));
+    const st = this.hands.reduce((s, h) => s + h.stake, 0), sc = scoreBlackjack(this.hands, this.D, mod, this.bjPays()), r = this.lock(st, sc.gross); sc.lines.forEach((l, i) => l.gross > l.stake && this.hands[i].obj.forEach((c, j) => c.hop(j * .07))); await wait(.45); const won = sc.gross > 0; await Promise.all(this.stacks.map(s => slide(s, s.position.x, TY + .03, won ? .95 : -.4, .4)));
     const h = this.hands[0], bj = this.hands.length === 1 && isBlackjack(h.cards) && sc.gross > st, bust = this.hands.every(h => handValue(h.cards).total > 21) && !sc.gross;
     this.pay(r, sc.lines.map(l => `${sc.lines.length > 1 ? l.label + ': ' : ''}${money(l.stake)} bet, ${money(l.gross)} back`), { shout: bj ? 'BLACKJACK!' : bust ? 'BUST!' : null, title: sc.lines.length === 1 ? sc.lines[0].label : null });
   }

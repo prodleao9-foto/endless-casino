@@ -1,5 +1,5 @@
 import * as T from './three.js';
-import { initRender, scene, camera, draw, resize, watchFps, view, hush, renderer } from './render.js';
+import { initRender, scene, camera, draw, resize, watchFps, view, hush, renderer, juice } from './render.js';
 import { buildWorld, world, refreshWorld, paintQuota, block } from './world.js';
 import { tick, tween, wait, ease } from './build.js';
 import { fx } from './fx.js';
@@ -7,7 +7,8 @@ import { player as P, move, turn, spawn, go, cam, rig } from './player.js';
 import { S, on, save, newRun, continueRun, leaveRun, settings, officeOpen, vipOpen, isBust, endReason, money, hasSave, eventDesc } from './state.js';
 import { EVENTS } from './events.js';
 import { ui, touch } from './ui.js';
-import { startAudio, sfx } from './audio.js';
+import { startAudio, sfx, setZone } from './audio.js';
+import { zoneOf, TINT } from './theme.js';
 import { Slot } from './games/slots.js';
 import { Roulette } from './games/roulette.js';
 import { Blackjack } from './games/blackjack.js';
@@ -19,7 +20,7 @@ let mode = 'load', near = null, fast = 1, clock = 0, saveT = 0;
 /* ---- what is on the floor. Add a game by adding a line here. ---- */
 function furnish() {
   const E = Math.PI / 2, put = g => { scene.add(g.group); stations.push(g); return g; };
-  const slot = (type, x, z, ry, taken) => { const s = put(new Slot({ type, x, z, ry, taken })); if (taken) { const d = 1.02, sx = Math.sin(ry), cz = Math.cos(ry); world.guest({ sit: 1, seat: .76, gest: .8 }, x + sx * d, z + cz * d, ry + Math.PI); } return s; };
+  const slot = (type, x, z, ry, taken) => { const s = put(new Slot({ type, x, z, ry, taken })); if (taken) { const d = 1.02, sx = Math.sin(ry), cz = Math.cos(ry); s.player = world.guest({ sit: 1, seat: .76, gest: .8 }, x + sx * d, z + cz * d, ry + Math.PI); } return s; };
   [['fruit', 1], ['neon'], ['comet'], ['fruit']].forEach(([t, k], i) => slot(t, -9.5, -8.4 + i * 1.4, E, k)); [['neon'], ['fruit', 1], ['comet', 1], ['fruit']].forEach(([t, k], i) => slot(t, -10.4, -8.4 + i * 1.4, -E, k));
   [['neon'], ['fruit'], ['comet']].forEach(([t, k], i) => slot(t, -9.5, .6 + i * 1.4, E, k)); [['fruit'], ['neon', 1]].forEach(([t, k], i) => slot(t, -10.4, .6 + i * 1.4, -E, k));
   block(-10.85, -9, -9.05, -3.65); block(-10.85, 0, -9.05, 4);
@@ -75,19 +76,20 @@ addEventListener('keydown', e => {
 }); addEventListener('keyup', e => { delete P.keys[e.code]; }); addEventListener('blur', () => { P.keys = {}; }); addEventListener('pagehide', () => S && !S.over && save());
 
 /* ---- main loop ---- */
-const dir = new T.Vector3(), to = new T.Vector3();
+const tintC = new T.Color(), dir = new T.Vector3(), to = new T.Vector3();
 function find() { let b = null, bd = 9; camera.getWorldDirection(dir); for (const s of stations) { const p = s.spot, d = Math.hypot(p.x - P.x, p.z - P.z); if (d > s.r || d > bd) continue; to.set(s.group.position.x - P.x, 0, s.group.position.z - P.z).normalize(); if (to.x * dir.x + to.z * dir.z < .45) continue; bd = d; b = s; } near = b; ui.prompt(b && b.prompt(), b && b.why()); }
 export function frame(dt) {
   clock += dt; const g = ui.game; if (!(g && g.busy)) fast = 1; tick(dt * fast); if (mode === 'walk' && !ui.modal) { move(dt); find(); } if (S && !S.over && mode !== 'menu' && !document.hidden) { S.stats.time += dt; if ((saveT += dt) > 15) { saveT = 0; save(); } }
   view.shiftTo = mode === 'play' && ui.panelH ? (view.h < 480 ? 18 : ui.panelH * .5) - 18 : 0; view.sxTo = mode === 'play' && ui.panelH && view.h < 480 ? Math.min(360, view.w * .46) / 2 : 0; cam(dt, clock, ui.panelH); ui.eye.x = camera.position.x; ui.eye.z = camera.position.z; ui.tick(dt); fx.update(dt, clock);
-  for (const p of world.people) { const r = p.root.position; if (Math.hypot(r.x - camera.position.x, r.z - camera.position.z) < 22) p.update(dt, ui.eye); } for (const s of stations) s.update?.(dt); for (const a of world.anim) a(clock);
+  for (const p of world.people) { const r = p.root.position; if (Math.hypot(r.x - camera.position.x, r.z - camera.position.z) < 22) p.update(dt, ui.eye); } for (const s of stations) s.update?.(dt); for (const a of world.anim) a(clock, ui.eye);
+  const zone = mode === 'menu' ? 'hall' : zoneOf(camera.position.x, camera.position.z); setZone(zone); juice.tint.lerp(tintC.set(TINT[zone]), Math.min(1, dt * 2)); ui.yaw = camera.rotation.y;
 }
 let last = 0, shadowT = 0; function loop(t) { requestAnimationFrame(loop); if (window.__stop) return; const dt = Math.min(.05, (t - last) / 1000 || .016); watchFps((t - last) / 1000 || .016); last = t; frame(dt); if ((shadowT += dt) > (settings.quality === 'low' ? 1e9 : .066)) { shadowT = 0; renderer.shadowMap.needsUpdate = mode === 'play'; } draw(clock); }
 async function boot() {
   const say = t => $('loadText').textContent = t, breathe = () => new Promise(r => setTimeout(r, 20));
   try {
     say('Inking the signs'); await Promise.race([Promise.all(['64px Shrikhand', '64px Monoton', '64px "Bowlby One"', '64px "Barlow Condensed"', '64px Limelight', '64px Bangers'].map(f => document.fonts.load(f, 'A7$'))), new Promise(r => setTimeout(r, 4000))]); await breathe();
-    initRender(cv); say('Laying the carpet'); await breathe(); buildWorld(scene); say('Dealing in the staff'); await breathe(); furnish(); fx.init(scene); scene.traverse(o => { if (o.isMesh && !o.material.isShaderMaterial) { } }); refreshWorld(true); renderer.shadowMap.needsUpdate = true; say('Warming up the lights'); await breathe(); toMenu(); rig.k = 1; frame(.016); draw(0); $('loading').remove(); requestAnimationFrame(loop);
+    initRender(cv); say('Laying the carpet'); await breathe(); buildWorld(scene); say('Dealing in the staff'); await breathe(); furnish(); fx.init(scene, world.tx.glow); scene.traverse(o => { if (o.isMesh && !o.material.isShaderMaterial) { } }); refreshWorld(true); renderer.shadowMap.needsUpdate = true; say('Warming up the lights'); await breathe(); toMenu(); rig.k = 1; frame(.016); draw(0); $('loading').remove(); requestAnimationFrame(loop);
     if (window.__test) Object.assign(window, { G: { stations, P, ui, frame, draw, use, world, renderer, camera, view, find, get S() { return S; }, get mode() { return mode; }, get clock() { return clock; }, rig, scene } });
   } catch (e) { console.error(e); say('This device could not open the casino. It needs a browser with WebGL 2.'); }
 }

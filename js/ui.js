@@ -11,8 +11,8 @@ import { hush } from './render.js';
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const touch = matchMedia('(pointer: coarse)').matches;
 export const ui = { game: null, eye: { x: 0, y: 0, z: 0 }, modal: null, hooks: {}, panelH: 0 };
-let shown = 0, tmr, htmr;
-ui.hud = () => { if (!S) return; $('hQuota').textContent = money(S.quota); $('hLevel').textContent = S.level; const a = $('hActs'); a.textContent = S.actions; a.parentNode.classList.toggle('low', S.actions <= 3); $('hMoney').parentNode.classList.toggle('ok', S.money >= S.quota); };
+let shown = 0, had = 1e12, tmr, htmr;
+ui.hud = () => { if (!S) return; $('hQuota').textContent = money(S.quota); $('hLevel').textContent = S.level; if (S.money > had) { const c = $('hMoney').parentNode; c.classList.remove('up'); void c.offsetWidth; c.classList.add('up'); } had = S.money; const a = $('hActs'); a.textContent = S.actions; a.parentNode.classList.toggle('low', S.actions <= 3); $('hMoney').parentNode.classList.toggle('ok', S.money >= S.quota); };
 ui.tick = dt => { if (!S) return; const d = S.money - shown; if (d) { shown = Math.abs(d) < 1 ? S.money : shown + d * Math.min(1, dt * 9); $('hMoney').textContent = money(shown); } };
 ui.snap = () => { shown = S ? S.money : 0; $('hMoney').textContent = money(shown); ui.hud(); };
 ui.show = m => { document.body.dataset.mode = m; };
@@ -21,7 +21,7 @@ ui.toast = t => { const e = $('toast'); e.textContent = t; e.className = 'on'; c
 ui.hint = t => { const e = $('hint'); e.textContent = t; e.className = 'on'; clearTimeout(htmr); htmr = setTimeout(() => e.className = '', 1500); };
 ui.burst = (t, sub, kind = 'win') => { // comic lettering, one at a time
   const pts = Array.from({ length: 28 }, (_, i) => { const r = i % 2 ? 36 + Math.random() * 5 : 48 - Math.random() * 4, a = i / 28 * Math.PI * 2; return `${(50 + Math.cos(a) * r).toFixed(1)},${(50 + Math.sin(a) * r).toFixed(1)}`; }).join(' ');
-  const e = document.createElement('div'); e.className = 'burst ' + kind; e.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="${pts}"/></svg><b>${esc(t)}</b>${sub ? `<i>${esc(sub)}</i>` : ''}`; const h = $('bursts'); h.replaceChildren(e); setTimeout(() => e.remove(), kind === 'big' ? 2400 : 1500);
+  const e = document.createElement('div'), th = ui.game?.theme; e.className = 'burst ' + kind; if (th && (kind === 'win' || kind === 'big')) { e.style.setProperty('--ba', th.a); e.style.setProperty('--bb', th.b); } e.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon class="back" points="${pts}"/><polygon points="${pts}"/></svg><b>${esc(t)}</b>${sub ? `<i>${esc(sub)}</i>` : ''}`; const h = $('bursts'); h.replaceChildren(e); setTimeout(() => e.remove(), kind === 'big' ? 2400 : 1500);
 };
 /* ---- control strip for the game being played ---- */
 let acts = [];
@@ -33,7 +33,7 @@ ui.panel = g => {
   if (g.busy && !acts.length) h += `<div class="row"><button id="bFast" class="wide">${touch ? 'Tap to speed up' : 'Speed up (Space)'}</button></div>`;
   if (d.bet && !g.busy) h += `<div class="row bet"><button data-b="-1" aria-label="Lower bet">−</button><output>${d.betLabel || 'Bet'} <b>${money(d.bet.value)}</b></output><button data-b="1" aria-label="Raise bet">+</button><button data-b="max">Max ${money(d.bet.max)}</button></div>`;
   if (acts.length) h += `<div class="row acts">${acts.map((b, i) => `<button data-a="${i}" class="${b.main ? 'main' : ''}" ${b.off ? 'disabled' : ''}>${esc(b.t)}${b.small ? `<small>${esc(b.small)}</small>` : ''}${touch ? '' : `<kbd>${b.main ? 'Space' : i + 1}</kbd>`}</button>`).join('')}</div>`;
-  P.innerHTML = h; P.hidden = false; ui.panelH = P.offsetHeight; if (r && !g.busy) $('panel').classList.add('done'); else $('panel').classList.remove('done');
+  P.innerHTML = h; P.hidden = false; P.style.setProperty('--panel', g.theme.panel); ui.panelH = P.offsetHeight; if (r && !g.busy) $('panel').classList.add('done'); else $('panel').classList.remove('done');
 };
 ui.closePanel = () => { $('panel').hidden = true; ui.panelH = 0; acts = []; };
 ui.key = c => { const g = ui.game; if (!g) return; if (c === 'Space' || c === 'Enter') { if (g.busy && !acts.length) return ui.hooks.fast(); const m = acts.find(b => b.main && !b.off); m?.go(); } else if (/^Digit\d/.test(c)) { const b = acts[+c[5] - 1]; if (b && !b.off) b.go(); } else if (c === 'Minus' || c === 'ArrowDown' || c === 'ArrowLeft') !g.busy && g.step(-1); else if (c === 'Equal' || c === 'ArrowUp' || c === 'ArrowRight') !g.busy && g.step(1); };

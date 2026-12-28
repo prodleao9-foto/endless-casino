@@ -2,18 +2,19 @@
 import * as T from './three.js';
 import { settings } from './state.js';
 export let renderer, scene, camera;
+export const juice = { punch: 0, tint: new T.Color(0x8a2440) }; // comic impact, 0 to 1, and the colour of the room you are in
 let rt, post, postScene, postCam, dpr = 1;
 export const view = { shift: 0, shiftTo: 0, sx: 0, sxTo: 0, w: 1, h: 1, portrait: false };
-const VS = `varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
+const VS = `varying vec2 v0; void main(){ v0 = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 const FS = `
-precision highp float; varying vec2 v;
-uniform sampler2D tC, tD; uniform vec2 px; uniform float near, far, pix, scale, time, hush;
+precision highp float; varying vec2 v0;
+uniform sampler2D tC, tD; uniform vec2 px; uniform float near, far, pix, scale, time, hush, punch; uniform vec3 tint;
 float iz(vec2 p){ return 1./near - texture2D(tD, p).r * (1./near - 1./far); }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
 float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
 void main(){
-  vec2 sp = v / px;
+  vec2 v = (v0 - .5) * (1. - .035*punch) + .5, sp = v / px;
   // slightly shaky pen: nudge where the edge is sampled
   vec2 wob = (vec2(noise(sp*.035/scale), noise(sp*.035/scale+40.)) - .5) * 1.6 * scale * px;
   vec3 col = texture2D(tC, v).rgb;
@@ -28,7 +29,7 @@ void main(){
   col = 1. - exp(-col * 1.55);
   col = pow(col, vec3(1./2.2));
   float L = max(.001, dot(col, vec3(.3,.59,.11)));
-  col = mix(vec3(L), col, 1.22);
+  col = max(vec3(0.), mix(vec3(L), col, 1.34));
   float n = 7., s = L*n, Lq = (floor(s) + smoothstep(.3,.7,fract(s))) / n;
   col *= mix(1., (Lq+.02)/L, .55);
   // printed dots in the shadows
@@ -37,7 +38,8 @@ void main(){
   col *= 1. - .3*dark*smoothstep(.12, -.04, length(g) - .42*dark);
   col = mix(col, vec3(.045,.02,.035), e*.96);
   col *= 1. + (noise(sp*.8/scale)-.5)*.06;
-  vec2 u = v-.5; col *= 1. - dot(u,u)*.62;
+  vec2 u = v0-.5; float rim = dot(u,u); col = mix(col * (1. - rim*.5), tint * (.35 + L), smoothstep(.12, .62, rim) * .5); // corners fall into the room's colour, not black
+  if (punch > .01) { float an = atan(u.y, u.x) * 26., ray = smoothstep(.62, .7, noise(vec2(an, floor(time*12.)*7.))) * smoothstep(.62 - .22*punch, .8, length(u*vec2(1.25,1.4))); col = mix(col, vec3(1.,.93,.7), ray * min(1., punch*1.4)); }
   col = mix(col, vec3(L)*vec3(.5,.22,.28), hush);
   gl_FragColor = vec4(col, 1.);
 }`;
@@ -48,7 +50,7 @@ export function initRender(canvas) {
   scene = new T.Scene(); scene.background = new T.Color(0x0a0408);
   camera = new T.PerspectiveCamera(66, 1, .06, 70); camera.rotation.order = 'YXZ'; scene.add(camera);
   post = new T.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, depthTest: false, depthWrite: false,
-    uniforms: { tC: { value: null }, tD: { value: null }, px: { value: new T.Vector2() }, near: { value: .06 }, far: { value: 70 }, pix: { value: .001 }, scale: { value: 1 }, time: { value: 0 }, hush: { value: 0 } } });
+    uniforms: { tC: { value: null }, tD: { value: null }, px: { value: new T.Vector2() }, near: { value: .06 }, far: { value: 70 }, pix: { value: .001 }, scale: { value: 1 }, time: { value: 0 }, hush: { value: 0 }, punch: { value: 0 }, tint: { value: juice.tint } } });
   postScene = new T.Scene(); postCam = new T.Camera();
   const m = new T.Mesh(new T.PlaneGeometry(2, 2), post); m.frustumCulled = false; postScene.add(m);
   resize(); addEventListener('resize', resize);
@@ -80,7 +82,7 @@ export function draw(t) {
   view.shift += (view.shiftTo - view.shift) * .12;
   view.sx += (view.sxTo - view.sx) * .12;
   if (Math.abs(view.shift) > .5 || view.sx > .5) camera.setViewOffset(view.w, view.h, view.sx, view.shift, view.w, view.h); else if (camera.view?.enabled) camera.clearViewOffset();
-  post.uniforms.time.value = t; post.uniforms.pix.value = 2 * Math.tan(camera.fov * Math.PI / 360) / rt.height;
+  post.uniforms.time.value = t; post.uniforms.punch.value = juice.punch; post.uniforms.pix.value = 2 * Math.tan(camera.fov * Math.PI / 360) / rt.height;
   renderer.setRenderTarget(rt); renderer.render(scene, camera);
   renderer.setRenderTarget(null); renderer.render(postScene, postCam);
 }

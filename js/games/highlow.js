@@ -6,13 +6,14 @@ import { deck, highLowOdds, callRight, RANKS } from '../rules.js';
 import { S, mod, money, CONFIG } from '../state.js';
 import { sfx } from '../audio.js';
 import { ui } from '../ui.js';
+import { fx } from '../fx.js';
 import { person } from '../people.js';
 // `gauntlet: true` turns it into the Private Table challenge: fixed number of calls, no cashing out.
 export class HighLow extends Game {
   constructor(o) {
     super({ id: 'highlow', name: o.gauntlet ? 'the Private Table' : 'High or Low', ...o }); this.front = 1.45; const G = this.group;
-    cardTable(G, g => { g.clearRect(0, 0, 1024, 640); g.lineJoin = 'round'; g.lineWidth = 6; g.strokeStyle = 'rgba(255,238,196,.85)'; g.beginPath(); g.roundRect(512 - 62, 224, 124, 168, 14); g.stroke(); for (const [x, t, d] of [[290, 'LOW', 1], [734, 'HIGH', -1]]) { g.save(); g.translate(x, 306); g.beginPath(); g.moveTo(0, d * 54); g.lineTo(50, -d * 8); g.lineTo(22, -d * 8); g.lineTo(22, -d * 46); g.lineTo(-22, -d * 46); g.lineTo(-22, -d * 8); g.lineTo(-50, -d * 8); g.closePath(); g.fillStyle = d > 0 ? '#2f8fd8' : '#e8483f'; g.fill(); g.lineWidth = 6; g.strokeStyle = '#160a10'; g.stroke(); g.restore(); g.fillStyle = '#ffeec4'; g.font = '40px "Bowlby One", Impact'; g.textAlign = 'center'; g.fillText(t, x, 412); } arcText(g, o.gauntlet ? 'Four calls. No way out.' : 'High or Low', 512, -140, 690, 52, 'Shrikhand, Georgia', '#ffd36b'); }, o.gauntlet ? C.deep : 0x1d5f7a);
-    this.dealer = person({ kind: 'dealer', lady: !!o.gauntlet, suit: o.gauntlet ? C.red : 0x2a4d6e, shirt: C.cream, tie: C.gold, hat: false }); this.dealer.root.position.set(0, 0, -.82); G.add(this.dealer.root); this.cards = []; this.stacks = []; this.live = false;
+    cardTable(G, g => { g.clearRect(0, 0, 1024, 640); g.lineJoin = 'round'; g.lineWidth = 6; g.strokeStyle = 'rgba(255,238,196,.85)'; g.beginPath(); g.roundRect(512 - 62, 224, 124, 168, 14); g.stroke(); for (const [x, t, d] of [[290, 'LOW', 1], [734, 'HIGH', -1]]) { g.save(); g.translate(x, 306); g.beginPath(); g.moveTo(0, d * 54); g.lineTo(50, -d * 8); g.lineTo(22, -d * 8); g.lineTo(22, -d * 46); g.lineTo(-22, -d * 46); g.lineTo(-22, -d * 8); g.lineTo(-50, -d * 8); g.closePath(); g.fillStyle = d > 0 ? '#2f8fd8' : '#e8483f'; g.fill(); g.lineWidth = 6; g.strokeStyle = '#160a10'; g.stroke(); g.restore(); g.fillStyle = '#ffeec4'; g.font = '40px "Bowlby One", Impact'; g.textAlign = 'center'; g.fillText(t, x, 412); } arcText(g, o.gauntlet ? 'Four calls. No way out.' : 'High or Low', 512, -140, 690, 52, 'Shrikhand, Georgia', '#ffd36b'); }, o.gauntlet ? C.deep : 0x1a56a8);
+    this.dealer = person({ kind: 'dealer', lady: !!o.gauntlet, suit: o.gauntlet ? C.red : 0x2a4d6e, shirt: C.cream, tie: C.gold, hat: false }); this.dealer.root.position.set(0, 0, -.82); G.add(this.dealer.root); this.tray = true; this.cards = []; this.stacks = []; this.live = false;
   }
   why() { if (this.gauntlet && S?.gauntletDone) return 'One try per level'; return super.why(); }
   gauntletPays() { return S?.event?.id === 'private' ? CONFIG.gauntlet.eventPays : CONFIG.gauntlet.pays; }
@@ -30,7 +31,7 @@ export class HighLow extends Game {
     if (!this.live) return; this.live = false; const od = highLowOdds(this.now.c, this.deck, mod), m = up ? od.hi : od.lo; this.refresh(); sfx('click'); const old = this.now, i = this.n; old.to(-.66 + Math.min(i, 10) * .115, TY + .006 + i * .002, -.13, { scale: .62, t: .3 }); await wait(.34); await wait(this.gauntlet || i > 2 ? .35 : 0);
     const k = await this.draw(), ok = callRight(old.c, k.c, up, mod); this.now = k; this.n++;
     if (!ok) return this.done(0, k.c.r === old.c.r ? 'SAME!' : 'WRONG!');
-    this.mult *= m; ui.burst('RIGHT!', this.gauntlet ? `${this.n} of ${CONFIG.gauntlet.calls}` : '×' + this.mult.toFixed(2), 'win'); sfx('bell', 1 + this.n);
+    this.mult *= m; ui.burst('RIGHT!', this.gauntlet ? `${this.n} of ${CONFIG.gauntlet.calls}` : '×' + this.mult.toFixed(2), 'win'); sfx('bell', 1 + this.n); k.hop(); fx.flare(this.world(0, 1, .24), this.theme.a, .7 + this.n * .12, .4);
     if (this.gauntlet) { if (this.n >= CONFIG.gauntlet.calls) return this.done(this.gauntletPays(), 'NERVES!'); } else if (this.n >= CONFIG.highLowMaxSteps) return this.done(this.mult, 'PERFECT!');
     this.live = true; this.refresh();
   }

@@ -2,6 +2,7 @@
 import * as T from './three.js';
 import { Builder, C, MAT, plane, tween, ease } from './build.js';
 import { pick } from './rules.js';
+import { beat } from './audio.js';
 const SKIN = [0xeab98a, 0xd79a6a, 0xb57546, 0x8a5230, 0xf2cba6, 0x6e3f24], HAIR = [0x231820, 0x4a2412, 0x8a4a1c, 0xc98a3a, 0x6a6470], SUIT = [0x2d3a5c, 0x6b2a3a, 0x7a5228, 0x2f5a48, 0x4a3050, 0xc9a86a, 0x3a2b2e, 0xb4552a], SHIRT = [0xf6e2b8, 0xe88a3a, 0xd8485a, 0x5fb0a4, 0xe9c04a], DRESS = [0xd22b4a, 0x17a99c, 0xe07a2a, 0x7a35a8, 0xe0a02f, 0x2a6ea0];
 let shade; export const setShade = t => shade = t;
 export function person(o = {}) {
@@ -35,12 +36,17 @@ export function person(o = {}) {
   else { const leg = k => mk(b => { b.cyl(.088, .066, .46, 0, -.2, 0, pants, { seg: 14 }); b.cyl(.066, .115, .42, 0, -.63, 0, pants, { seg: 14 }); b.box(.095, .07, .25, 0, -.875, .045, C.black); }, P.body, k * .095, 0, 0); P.legR = leg(1); P.legL = leg(-1); }
   if (shade) { const s = plane(.95, .95, shade, { alpha: true, lit: false }); s.rotation.x = -Math.PI / 2; s.position.y = .012; G.add(s); }
   if (o.kind === 'dealer') { P.armR.rotation.x = P.armL.rotation.x = -.35; } if (sit) { P.armR.rotation.x = -.45; P.armL.rotation.x = -.5; } if (o.kind === 'guard') { P.armR.rotation.set(-.35, 0, -.55); P.armL.rotation.set(-.35, 0, .55); }
-  P.rest = { r: P.armR.rotation.x, l: P.armL.rotation.x }; P.yaw = 0;
+  P.rest = { r: P.armR.rotation.x, l: P.armL.rotation.x, rz: P.armR.rotation.z, lz: P.armL.rotation.z }; P.yaw = 0; P.boss = o.boss; P.groove = o.groove ?? (P.kind === 'idle' && !o.boss ? .3 + Math.random() * .4 : 0); P.next = 4 + Math.random() * 20;
+  // moods: 'win' claps and nods, 'big' throws both arms up, 'lose' shakes the head
+  P.react = (k, sec = k === 'big' ? 2.4 : 1.4) => { P.mood = { k, t: 0, sec }; };
   P.update = (dt, eye, reduce) => {
     P.t += dt; const t = P.t; P.body.scale.y = 1 + Math.sin(t * 1.7) * .008; if (P.busy) return;
+    if (P.mood && !P.path) return mood(P, dt, hip);
+    if (P.groove && !P.path) P.body.position.y = hip - Math.abs(Math.sin(beat() * Math.PI)) * .022 * P.groove; // everyone nods along to the band
+    if (P.kind === 'idle' && !P.boss && !P.still && (P.next -= dt) < 0) { P.next = 9 + Math.random() * 22; P.react(Math.random() < .3 ? 'big' : 'win', 1.3); }
     if (P.path) return walk(P, dt);
     // glance around, or at the player when they are near
-    G.getWorldPosition(tmp); const dx = eye.x - tmp.x, dz = eye.z - tmp.z, d = Math.hypot(dx, dz); let a = Math.sin(t * .37 + Math.sin(t * .21) * 2) * .55; if (d < 3) { const w = Math.atan2(dx, dz) - G.rotation.y - (P.baseYaw || 0); const n = Math.atan2(Math.sin(w), Math.cos(w)); if (Math.abs(n) < 1.3) a = n; }
+    G.getWorldPosition(tmp); const dx = eye.x - tmp.x, dz = eye.z - tmp.z, d = Math.hypot(dx, dz); let a = Math.sin(t * .37 + Math.sin(t * .21) * 2) * .55; if (d < (P.boss || P.kind === 'guard' ? 9 : 3)) { const w = Math.atan2(dx, dz) - G.rotation.y - (P.baseYaw || 0); const n = Math.atan2(Math.sin(w), Math.cos(w)); if (Math.abs(n) < 1.3) a = n; }
     P.yaw += (a - P.yaw) * Math.min(1, dt * 3); P.head.rotation.y = P.yaw; P.head.rotation.x = Math.sin(t * .6) * .06; P.head.rotation.z = Math.sin(t * .43) * .05;
     P.body.rotation.y = Math.sin(t * .31) * .09; P.body.rotation.z = Math.sin(t * .8) * .014;
     if (P.kind !== 'guard') { const g = Math.max(0, Math.sin(t * .5 + P.phase)); P.armR.rotation.x = P.rest.r - g * g * (P.gest ?? .5); P.armL.rotation.x = P.rest.l + Math.sin(t * .9) * .05; }
@@ -50,6 +56,13 @@ export function person(o = {}) {
   return P;
 }
 const tmp = new T.Vector3();
+function mood(P, dt, hip) {
+  const m = P.mood, a = P.armR.rotation, b = P.armL.rotation, h = P.head.rotation; m.t += dt; const k = m.t / m.sec, e = Math.min(1, m.t * 6, (1 - k) * 5), q = Math.sin(m.t * 15), mix = (x, y) => x + (y - x) * e;
+  if (k >= 1) { P.mood = null; a.x = P.rest.r; b.x = P.rest.l; a.z = P.rest.rz; b.z = P.rest.lz; h.z = 0; P.body.position.y = hip; return; }
+  if (m.k === 'big') { a.x = mix(P.rest.r, -2.75 + q * .18); b.x = mix(P.rest.l, -2.75 - q * .18); a.z = mix(P.rest.rz, .3); b.z = mix(P.rest.lz, -.3); P.body.position.y = hip + Math.abs(Math.sin(m.t * 7.5)) * (P.sit ? .035 : .09) * e; h.x = -.18 * e; }
+  else if (m.k === 'win') { a.x = mix(P.rest.r, -1.25); b.x = mix(P.rest.l, -1.25); a.z = mix(P.rest.rz, -.42 + q * .13); b.z = mix(P.rest.lz, .42 - q * .13); h.x = Math.sin(m.t * 9) * .13 * e; }
+  else { h.y = P.yaw + Math.sin(m.t * 9) * .3 * e; h.x = .16 * e; a.z = mix(P.rest.rz, .35); b.z = mix(P.rest.lz, -.35); }
+}
 function walk(P, dt) {
   const g = P.root.position, p = P.path[P.leg_ || 0], dx = p[0] - g.x, dz = p[1] - g.z, d = Math.hypot(dx, dz);
   if (P.pause > 0) { P.pause -= dt; for (const l of [P.legR, P.legL]) l.rotation.x *= .85; P.head.rotation.y = Math.sin(P.t * .8) * .7; return; }

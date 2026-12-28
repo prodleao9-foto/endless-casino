@@ -12,7 +12,7 @@ const col = new T.Color(), v3 = new T.Vector3();
 const cache = {};
 const geo = (k, f) => cache[k] ||= f();
 export class Builder {
-  constructor(o = {}) { this.pos = []; this.nor = []; this.col = []; this.uv = o.uv ? [] : null; this.uvs = o.uv; this.m = new T.Matrix4(); this.st = []; this.grad = o.grad ?? .16; }
+  constructor(o = {}) { this.pos = []; this.nor = []; this.col = []; this.uv = o.uv ? [] : null; this.uvs = o.uv; this.m = new T.Matrix4(); this.st = []; this.grad = o.grad ?? .16; this.ph = o.ph ? [] : null; this.n = 0; }
   at(x, y, z, ry, fn, rx = 0, rz = 0, s = 1) {
     this.st.push(this.m.clone());
     this.m.multiply(new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz, 'YXZ')), new T.Vector3(s, s, s)));
@@ -31,6 +31,7 @@ export class Builder {
     }
     col.set(color); const gr = o.flat ? 0 : this.grad;
     for (let i = 0; i < P.count; i++) { const k = 1 - gr * (1 - (this.pos[s + i * 3 + 1] - lo) / Math.max(.001, hi - lo)); const m = (o.glow || 1) * k; this.col.push(col.r * m, col.g * m, col.b * m); }
+    if (this.ph) { for (let i = 0; i < P.count; i++) this.ph.push(this.n); this.n++; } // one number per bulb, for chase()
     return this;
   }
   box(w, h, d, x, y, z, c, o) { return this.add(geo('b', () => new T.BoxGeometry(1, 1, 1)), x, y, z, c, { ...o, sx: w, sy: h, sz: d }); }
@@ -42,7 +43,7 @@ export class Builder {
   shape(fn, depth, x, y, z, c, o = {}) { const s = new T.Shape(); fn(s); return this.add(new T.ExtrudeGeometry(s, { depth, bevelEnabled: !!o.bevel, bevelSize: o.bevel || 0, bevelThickness: o.bevel || 0, bevelSegments: 2, curveSegments: o.curve || 20 }), x, y, z, c, o); }
   geometry() {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute('color', new T.Float32BufferAttribute(this.col, 3)); if (this.uv) g.setAttribute('uv', new T.Float32BufferAttribute(this.uv, 2)); return g;
+    g.setAttribute('color', new T.Float32BufferAttribute(this.col, 3)); if (this.uv) g.setAttribute('uv', new T.Float32BufferAttribute(this.uv, 2)); if (this.ph) g.setAttribute('ph', new T.Float32BufferAttribute(this.ph, 1)); return g;
   }
   mesh(mat = MAT.paint, cast = true) { const m = new T.Mesh(this.geometry(), mat); m.castShadow = cast; m.receiveShadow = true; return m; }
 }

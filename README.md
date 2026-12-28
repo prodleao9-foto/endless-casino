@@ -31,12 +31,15 @@ Then open http://localhost:8000. There is no build step and nothing to install. 
 | js/tree.js | The skill tree screen |
 | js/events.js | Level events |
 | js/world.js | Rooms, furniture, lights, doors, guests, decor by level |
+| js/decor.js | Neon, light beams, mirror ball, the band and the mafia figures |
+| js/theme.js | Each game's colours and win lettering, and the tint of each room |
+| js/fx.js | Marquee lights, coins, confetti, flares, smoke, dust |
 | js/people.js | Characters and their animation |
 | js/art.js | Painted textures, posters, slot symbols, cards, icons |
 | js/build.js | Geometry builder, cel material, animation helpers |
 | js/render.js | Renderer and the ink outline pass |
 | js/player.js | First-person controller and camera |
-| js/audio.js | Generated music, room noise and effects |
+| js/audio.js | The generated funk band, its mix per room, one instrument per game, room noise and effects |
 | js/ui.js, style.css, index.html | HUD, control strip, menus |
 | js/games/ | One file per game, all extending `Game` in base.js |
 | js/main.js | Places games on the floor (`furnish`), input, main loop |
@@ -47,7 +50,8 @@ Then open http://localhost:8000. There is no build step and nothing to install. 
 2. Make js/games/yourgame.js with a class extending `Game`. Provide `view()`, `desc()`, `rules()` and the play action. In the action, call `take(bet)`, then `lock(staked, gross)` as soon as the result is known, animate, then `pay(result, lines)`.
 3. Add its id to `GAMES` and `GAME_NAMES` in js/events.js.
 4. Place it in `furnish()` in js/main.js, with a `block(...)` so players cannot walk through it.
-5. Add upgrades for it in js/upgrades.js if wanted.
+5. Give it colours in js/theme.js, and a `VOICE` and `PHRASE` in js/audio.js.
+6. Add upgrades for it in js/upgrades.js if wanted.
 
 ## Done
 
@@ -66,6 +70,9 @@ Then open http://localhost:8000. There is no build step and nothing to install. 
 
 ## Design decisions worth knowing
 
+- **Celebrations follow real profit.** A returned bet is never dressed up as a win, and reels stop at a fixed pace: no slow last reel, no near-miss hints.
+- **Occupied machines** play themselves with the real reels and rules. It is only for show.
+- **Flashing lights** off in Settings keeps every bulb steady and turns off the impact effect.
 - **Skills add to upgrades** through the same `mod(key)`, so a game never needs to know which one gave a bonus. They are small on purpose: the full tree costs 40 points.
 - **Private Table** is open every level, once per level, at 4 to 1 back. On Private Table nights it pays 5.
 - **Inspections** are the only thing that closes a room.

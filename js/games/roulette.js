@@ -4,7 +4,8 @@ import { Builder, C, MAT, plane, texture, tween, ease, wait } from '../build.js'
 import { WHEEL_ORDER, colorOf, betInfo, scoreRoulette, pick } from '../rules.js';
 import { S, mod, money, CONFIG } from '../state.js';
 import { view } from '../render.js';
-import { sfx } from '../audio.js';
+import { sfx, rolling } from '../audio.js';
+import { fx } from '../fx.js';
 import { ui, touch } from '../ui.js';
 import { person } from '../people.js';
 const TY = .9, CX = .15, CZ = .17, GX = -.55, GZ = -.44, PX = 760, TAU = Math.PI * 2; // felt grid: 12 columns by 3 rows, zero at the wheel end
@@ -86,11 +87,12 @@ export class Roulette extends Game {
   async spin() {
     if (this.busy) return; const t = this.total(); if (!t) return ui.toast('Place a chip first'); if (!this.take(t)) return; this.hov.visible = this.mark.visible = false;
     this.prev = this.order.slice(); const n = pick(WHEEL_ORDER), sc = scoreRoulette(this.bets, n, mod, { lucky7: S.event?.id === 'lucky7' }), r = this.lock(t, sc.gross); this.stage = 'spin'; ui.look(this); this.refresh(); this.dealer.deal(1.4); await wait(.5);
-    const idx = WHEEL_ORDER.indexOf(n), rel = idx * TAU / 37, T0 = 5.6, w0 = this.wheel.rotation.y; let lastB = -1; sfx('roll', 4.2);
+    const idx = WHEEL_ORDER.indexOf(n), rel = idx * TAU / 37, T0 = 5.6, w0 = this.wheel.rotation.y; let lastB = -1; const run = rolling(), tr = this.trail ||= Array.from({ length: 7 }, (_, i) => { const m = new T.Mesh(new T.SphereGeometry(.014 - i * .0014, 8, 6), new T.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: .5 - i * .065, depthWrite: false })); this.group.add(m); return m; }); tr.forEach(m => { m.visible = true; m.position.copy(this.ball.position); });
     await tween(T0, (e, k) => { // the ball runs against the wheel, drops, skips over the frets and settles
       this.wheel.rotation.y = w0 + 6.5 * (1 - Math.pow(1 - k, 1.6)); const q = Math.min(1, k / .86), ang = -this.wheel.rotation.y + rel + (1 - q) * (1 - q) * -TAU * 5.0 * 1;
       const drop = Math.max(0, (k - .6) / .26), rad = k < .6 ? .425 : drop < 1 ? .425 - .15 * ease.io(drop) : .275; let h = k < .6 ? .062 : drop < 1 ? .062 - .02 * drop : .018 + .0; if (k > .6 && k < .97) { const j = (k - .6) / .37 * 5, b = Math.floor(j); h += Math.abs(Math.sin(j * Math.PI)) * .045 * (1 - j / 5); if (b !== lastB) { lastB = b; sfx('bounce'); } }
-      this.ball.position.set(W.x + Math.cos(ang) * rad, TY + .025 + h, W.z + Math.sin(ang) * rad); }, ease.lin);
+      this.ball.position.set(W.x + Math.cos(ang) * rad, TY + .025 + h, W.z + Math.sin(ang) * rad); tr.forEach((m, i) => { const a = ang - (1 - q) * .055 * (i + 1); m.position.set(W.x + Math.cos(a) * rad, TY + .025 + h, W.z + Math.sin(a) * rad); m.visible = k < .8; }); run.set(1 - q); if (k > .84 && !run.done) { run.done = 1; run.stop(); } }, ease.lin);
+    if (!run.done) run.stop(); tr.forEach(m => { m.visible = false; }); { const p = this.ball.getWorldPosition(new T.Vector3()); p.y += .05; fx.flare(p, { red: 0xff4050, black: 0xb09aff, green: 0x2fe08a }[colorOf(n)], .6, .6); sfx('sparkle'); }
     this.stuck = rel; ui.burst('' + n, colorOf(n), n === 0 ? 'zero' : colorOf(n)); this.last.unshift(n); this.board.redraw(g => this.paintBoard(g)); await wait(1.1); this.stage = 'bet'; ui.look(this); const p = keyPos('n' + n); this.mark.position.set(p.x, TY + .004, p.z); this.mark.visible = true; await wait(.5);
     const win = new Set(); for (const k in this.bets) if (betInfo(k).nums.includes(n)) win.add(k); const mv = Object.keys(this.stacks).filter(k => !win.has(k)).map(k => slide(this.stacks[k], .1, TY + .05, -.85, .45)); if (mv.length) { sfx('chip'); this.dealer.deal(1.2); } await Promise.all(mv); await Promise.all([...win].map(k => slide(this.stacks[k], this.stacks[k].position.x * .6 + .2, TY + .06, .85, .45)));
     this.clear(); this.pay(r, sc.lines.map(l => `${l.label}: ${money(l.amt)} at ${+l.odds.toFixed(2)} to 1 = ${money(l.gross)}`), { title: `${n} ${colorOf(n)}` });
