@@ -34,6 +34,7 @@ Then open http://localhost:8000. There is no build step and nothing to install. 
 | js/decor.js | Neon, light beams, mirror ball, the band and the mafia figures |
 | js/theme.js | Each game's colours and win lettering, and the tint of each room |
 | js/fx.js | Marquee lights, coins, confetti, flares, smoke, dust |
+| img/title.webp | The title lettering on the main menu |
 | js/people.js | Characters and their animation |
 | js/art.js | Painted textures, posters, slot symbols, cards, icons |
 | js/build.js | Geometry builder, cel material, animation helpers |
