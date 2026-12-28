@@ -13,7 +13,7 @@ export class HighLow extends Game {
   constructor(o) {
     super({ id: 'highlow', name: o.gauntlet ? 'the Private Table' : 'High or Low', ...o }); this.front = 1.45; const G = this.group;
     cardTable(G, g => { g.clearRect(0, 0, 1024, 640); g.lineJoin = 'round'; g.lineWidth = 6; g.strokeStyle = 'rgba(255,238,196,.85)'; g.beginPath(); g.roundRect(512 - 62, 224, 124, 168, 14); g.stroke(); for (const [x, t, d] of [[290, 'LOW', 1], [734, 'HIGH', -1]]) { g.save(); g.translate(x, 306); g.beginPath(); g.moveTo(0, d * 54); g.lineTo(50, -d * 8); g.lineTo(22, -d * 8); g.lineTo(22, -d * 46); g.lineTo(-22, -d * 46); g.lineTo(-22, -d * 8); g.lineTo(-50, -d * 8); g.closePath(); g.fillStyle = d > 0 ? '#2f8fd8' : '#e8483f'; g.fill(); g.lineWidth = 6; g.strokeStyle = '#160a10'; g.stroke(); g.restore(); g.fillStyle = '#ffeec4'; g.font = '40px "Bowlby One", Impact'; g.textAlign = 'center'; g.fillText(t, x, 412); } arcText(g, o.gauntlet ? 'Four calls. No way out.' : 'High or Low', 512, -140, 690, 52, 'Shrikhand, Georgia', '#ffd36b'); }, o.gauntlet ? C.deep : 0x1a56a8);
-    this.dealer = person({ kind: 'dealer', lady: !!o.gauntlet, suit: o.gauntlet ? C.red : 0x2a4d6e, shirt: C.cream, tie: C.gold, hat: false }); this.dealer.root.position.set(0, 0, -.82); G.add(this.dealer.root); this.tray = true; this.cards = []; this.stacks = []; this.live = false;
+    this.dealer = person({ kind: 'dealer', lady: !!o.gauntlet, suit: o.gauntlet ? C.red : 0x2a4d6e, shirt: C.cream, tie: C.gold, hat: false }); this.dealer.root.position.set(0, 0, -.655); this.dealer.shoe = SHOE().sub(this.dealer.root.position); G.add(this.dealer.root); this.tray = true; this.cards = []; this.stacks = []; this.live = false;
   }
   why() { if (this.gauntlet && S?.gauntletDone) return 'One try per level'; return super.why(); }
   gauntletPays() { return S?.event?.id === 'private' ? CONFIG.gauntlet.eventPays : CONFIG.gauntlet.pays; }
@@ -23,10 +23,10 @@ export class HighLow extends Game {
   reset() { clean(this.cards); clean(this.stacks); this.live = false; this.mult = 0; this.n = 0; this.now = null; }
   coinAt() { return this.world(0, 1, .4); }
   async start() {
-    if (this.busy) return; if (this.gauntlet && S.gauntletDone) return ui.toast('One try per level'); this.clamp(); if (!this.take(this.bet)) return; if (this.gauntlet) S.gauntletDone = true; const bet = this.bet; this.reset(); this.staked = bet; this.stacks.push(chips(bet, this.group, 0, TY + .004, .5)); this.mult = 1; this.refresh(); sfx('shuffle'); this.deck = deck(); await wait(.5);
+    if (this.busy) return; if (this.gauntlet && S.gauntletDone) return ui.toast('One try per level'); this.clamp(); if (!this.take(this.bet)) return; if (this.gauntlet) S.gauntletDone = true; const bet = this.bet; this.reset(); this.staked = bet; this.stacks.push(chips(bet, this.group, 0, TY + .004, .5)); this.mult = 1; this.refresh(); sfx('shuffle'); this.dealer.ready(); this.deck = deck(); await wait(.5);
     this.now = await this.draw(); this.live = true; this.refresh();
   }
-  async draw() { const k = new Card(this.deck.pop(), this.group, SHOE()); this.cards.push(k); this.dealer.deal(); await k.to(0, TY + .01, .24, { spin: 1 }); return k.show(.34).then(() => k); }
+  async draw() { const k = new Card(this.deck.pop(), this.group, SHOE()); this.cards.push(k); this.dealer.deal(k); await k.to(0, TY + .01, .24, { spin: 1 }); return k.show(.34).then(() => k); }
   async call(up) {
     if (!this.live) return; this.live = false; const od = highLowOdds(this.now.c, this.deck, mod), m = up ? od.hi : od.lo; this.refresh(); sfx('click'); const old = this.now, i = this.n; old.to(-.66 + Math.min(i, 10) * .115, TY + .006 + i * .002, -.13, { scale: .62, t: .3 }); await wait(.34); await wait(this.gauntlet || i > 2 ? .35 : 0);
     const k = await this.draw(), ok = callRight(old.c, k.c, up, mod); this.now = k; this.n++;

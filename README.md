@@ -36,6 +36,7 @@ Then open http://localhost:8000. There is no build step and nothing to install. 
 | js/fx.js | Marquee lights, coins, confetti, flares, smoke, dust |
 | img/title.webp | The title lettering on the main menu |
 | js/people.js | Characters and their animation |
+| js/arms.js | Jointed arms and hands for table characters |
 | js/art.js | Painted textures, posters, slot symbols, cards, icons |
 | js/build.js | Geometry builder, cel material, animation helpers |
 | js/render.js | Renderer and the ink outline pass |
@@ -77,6 +78,7 @@ Then open http://localhost:8000. There is no build step and nothing to install. 
 - **Baccarat** uses the standard third-card table with eight decks. Tie pays 9 to 1. Banker pays a true 0.95: payouts are whole dollars, and leftover cents (`S.cents`) go to the next Banker win. The round has no choices after the deal, so it is settled and saved before the cards are shown.
 - **Sounds of winning** (count-up, streak bells, fanfare, vibration) play only on a real profit. Returned bets and losses stay quiet.
 - **Picture quality**: the ink pass is followed by a smoothing pass at the screen's own resolution. Auto quality lowers the resolution on slow devices, and goes back if that did not help.
+- **Table characters** have jointed arms (`js/arms.js`). Their hands rest on the table edge and follow the real cards, chips and wheel. This never changes the timing of a game.
 - **Occupied machines** play themselves with the real reels and rules. It is only for show.
 - **Flashing lights** off in Settings keeps every bulb steady and turns off the impact effect.
 - **Skills add to upgrades** through the same `mod(key)`, so a game never needs to know which one gave a bonus. They are small on purpose: the full tree costs 40 points.

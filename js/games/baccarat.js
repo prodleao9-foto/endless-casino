@@ -15,7 +15,7 @@ export class Baccarat extends Game {
   constructor(o) {
     super({ id: 'baccarat', name: 'Baccarat', ...o }); this.front = 1.45; this.side = 'player'; this.dealt = []; this.stacks = []; this.tray = true; this.hands = null;
     this.felt = cardTable(this.group, g => this.paint(g), 0x0d6470);
-    this.dealer = person({ kind: 'dealer', lady: true, suit: 0xf0e2c4, shirt: 0x231820, tie: 0xd22b35, hat: false }); this.dealer.root.position.set(0, 0, -.82); this.group.add(this.dealer.root);
+    this.dealer = person({ kind: 'dealer', lady: true, suit: 0xf0e2c4, shirt: 0x231820, tie: 0xd22b35, hat: false }); this.dealer.root.position.set(0, 0, -.655); this.dealer.shoe = SHOE().sub(this.dealer.root.position); this.group.add(this.dealer.root);
   }
   paint(g) {
     g.clearRect(0, 0, 1024, 640); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
@@ -37,14 +37,14 @@ export class Baccarat extends Game {
     const s = k > 0 && z > BZ[0] && z < BZ[1] && SIDES.find(n => x > BOX[n][0] && x < BOX[n][1]); if (s) this.choose(s);
   }
   async card(s, c) {
-    const i = this.hands[s].length, third = i === 2, way = s === 'player' ? -1 : 1, k = new Card(c, this.group, SHOE()); this.dealt.push(k); this.dealer.deal();
+    const i = this.hands[s].length, third = i === 2, way = s === 'player' ? -1 : 1, k = new Card(c, this.group, SHOE()); this.dealt.push(k); this.dealer.deal(k);
     await k.to(HAND[s] + (third ? way * .295 : (i - .5) * .172), TY + .008, HZ, { spin: 1, scale: BIG, ry: third ? Math.PI / 2 : 0 }); await k.show(.24); this.hands[s].push(c); this.refresh(); return k;
   }
   async start() {
     if (this.busy) return; this.clamp(); const bet = this.bet, side = this.side; if (!this.take(bet)) return;
     // no choices after the deal, so the whole round is settled first and then shown
     const { player, banker } = playBaccarat(deck(8)), sc = scoreBaccarat(side, player, banker, bet, S.cents); S.cents = sc.cents; const r = this.lock(bet, sc.gross);
-    this.reset(); this.place(); this.hands = { player: [], banker: [] }; const obj = { player: [], banker: [] }; sfx('shuffle'); this.refresh(); await wait(.45);
+    this.reset(); this.place(); this.hands = { player: [], banker: [] }; const obj = { player: [], banker: [] }; sfx('shuffle'); this.dealer.ready(); this.refresh(); await wait(.45);
     for (let i = 0; i < 3; i++) for (const s of ['player', 'banker']) { const c = { player, banker }[s][i]; if (!c) continue; if (i === 2) await wait(.3); obj[s].push(await this.card(s, c)); }
     await wait(.35); (sc.winner === 'tie' ? [...obj.player, ...obj.banker] : obj[sc.winner]).forEach((c, j) => c.hop(j * .07)); await wait(.4);
     const back = sc.gross > 0; await Promise.all(this.stacks.map(s => slide(s, s.position.x, TY + .03, back ? .95 : -.4, .4))); clean(this.stacks);

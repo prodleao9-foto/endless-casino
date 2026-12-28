@@ -1,14 +1,16 @@
 // Stylised seventies characters. Each is a handful of merged meshes so a full room stays cheap.
 import * as T from './three.js';
-import { Builder, C, MAT, plane, tween, ease } from './build.js';
+import { Builder, C, MAT, plane } from './build.js';
 import { pick } from './rules.js';
 import { beat } from './audio.js';
+import { giveArms, live } from './arms.js';
 const SKIN = [0xeab98a, 0xd79a6a, 0xb57546, 0x8a5230, 0xf2cba6, 0x6e3f24], HAIR = [0x231820, 0x4a2412, 0x8a4a1c, 0xc98a3a, 0x6a6470], SUIT = [0x2d3a5c, 0x6b2a3a, 0x7a5228, 0x2f5a48, 0x4a3050, 0xc9a86a, 0x3a2b2e, 0xb4552a], SHIRT = [0xf6e2b8, 0xe88a3a, 0xd8485a, 0x5fb0a4, 0xe9c04a], DRESS = [0xd22b4a, 0x17a99c, 0xe07a2a, 0x7a35a8, 0xe0a02f, 0x2a6ea0];
 let shade; export const setShade = t => shade = t;
 export function person(o = {}) {
   const lady = o.lady ?? Math.random() < .42, skin = o.skin ?? pick(SKIN), hair = o.hair ?? pick(HAIR), suit = o.suit ?? pick(lady ? DRESS : SUIT), shirt = o.shirt ?? pick(SHIRT), sit = o.sit, hat = o.hat ?? (!lady && Math.random() < .35), glasses = o.glasses ?? Math.random() < .25;
   const G = new T.Group(), P = { root: G, body: new T.Group(), t: Math.random() * 20, sit, kind: o.kind || 'idle', busy: 0 }; G.add(P.body);
-  const hip = sit ? (o.seat || .72) : .92; P.body.position.y = hip;
+  const hip = P.hip = sit ? (o.seat || .72) : .92; P.body.position.y = hip;
+  const able = o.kind === 'dealer' || o.arms, low = able ? new T.Group() : P.body; if (able) { low.position.y = hip; G.add(low); } // feet stay put while the torso leans
   const mk = (f, parent, x = 0, y = 0, z = 0) => { const b = new Builder(); f(b); const m = b.mesh(MAT.paint); m.position.set(x, y, z); parent.add(m); return m; };
   const pants = lady ? suit : (o.pants ?? suit);
   mk(b => { // torso
@@ -29,17 +31,19 @@ export function person(o = {}) {
     if (hat) { b.sph(.112, 0, .12, -.03, hair, { sy: .95 }); const h = o.hatC ?? suit; b.cyl(.2, .2, .012, 0, .225, 0, h, { sz: 1 }); b.lathe([[.128, 0], [.132, .05], [.115, .12], [.05, .105], [0, .1]], 0, .228, 0, h, { sz: 1.12 }); b.cyl(.134, .134, .032, 0, .25, 0, C.black); }
     if (glasses) { for (const k of [-1, 1]) b.cyl(.029, .029, .012, k * .042, .15, .112, o.kind === 'guard' ? C.black : 0x7a2f12, { rx: 1.57, seg: 12 }); b.box(.03, .006, .01, 0, .155, .114, C.black); }
   }, P.body, 0, .62, 0);
-  const arm = k => mk(b => { const fore = o.kind === 'dealer' || sit ? 1.35 : .22, L = .25; b.cap(.05, L - .02, 0, -L / 2, 0, lady ? skin : suit); b.at(0, -L - .015, 0, 0, () => { b.cap(.043, .19, 0, -.12, 0, lady ? skin : suit); if (!lady) b.cyl(.044, .044, .025, 0, -.245, 0, shirt, { seg: 12 }); b.sph(.046, 0, -.285, 0, skin, { sy: 1.1, sz: .7 }); b.cap(.012, .035, k * -.035, -.28, .018, skin, { rx: .3 }); if (o.kind === 'cig' && k > 0) { b.cyl(.006, .006, .08, 0, -.31, .05, C.white, { rx: 1.5, seg: 6 }); } if (o.drink && k > 0) { b.cyl(.034, .026, .09, 0, -.3, .05, 0xe89a2a, { rx: 1.4, seg: 12 }); } }, -fore); }, P.body, k * (lady ? .185 : .235), .47, 0);
-  P.armR = arm(1); P.armL = arm(-1); P.armR.rotation.z = .1; P.armL.rotation.z = -.1;
-  if (sit) mk(b => { for (const k of [-1, 1]) { b.cap(.075, .3, k * .095, 0, .2, pants, { rx: 1.5 }); b.cap(.056, .3, k * .1, -.22, .38, lady ? skin : pants, { rx: .1 }); b.box(.085, .06, .2, k * .1, -.43, .43, lady ? suit : C.black); } }, P.body);
-  else if (lady && !o.walk) mk(b => { b.lathe([[0, .02], [.17, 0], [.195, -.1], [.2, -.22], [.25, -.44], [.24, -.445], [0, -.4]], 0, 0, 0, suit, { sz: .8 }); for (const k of [-1, 1]) { b.cyl(.058, .04, .46, k * .075, -.62, 0, skin, { seg: 12 }); b.box(.07, .05, .17, k * .075, -.868, .045, C.red); b.box(.03, .05, .03, k * .075, -.895, -.03, C.red); } }, P.body);
-  else { const leg = k => mk(b => { b.cyl(.088, .066, .46, 0, -.2, 0, pants, { seg: 14 }); b.cyl(.066, .115, .42, 0, -.63, 0, pants, { seg: 14 }); b.box(.095, .07, .25, 0, -.875, .045, C.black); }, P.body, k * .095, 0, 0); P.legR = leg(1); P.legL = leg(-1); }
+  if (able) giveArms(P, { lady, skin, sleeve: lady ? skin : suit, cuff: shirt, ...(o.kind === 'dealer' ? { table: .9, edge: .235, wide: .39 } : {}), ...o.arms });
+  const arm = k => mk(b => { const fore = sit ? 1.35 : .22, L = .25; b.cap(.05, L - .02, 0, -L / 2, 0, lady ? skin : suit); b.at(0, -L - .015, 0, 0, () => { b.cap(.043, .19, 0, -.12, 0, lady ? skin : suit); if (!lady) b.cyl(.044, .044, .025, 0, -.245, 0, shirt, { seg: 12 }); b.sph(.046, 0, -.285, 0, skin, { sy: 1.1, sz: .7 }); b.cap(.012, .035, k * -.035, -.28, .018, skin, { rx: .3 }); if (o.kind === 'cig' && k > 0) { b.cyl(.006, .006, .08, 0, -.31, .05, C.white, { rx: 1.5, seg: 6 }); } if (o.drink && k > 0) { b.cyl(.034, .026, .09, 0, -.3, .05, 0xe89a2a, { rx: 1.4, seg: 12 }); } }, -fore); }, P.body, k * (lady ? .185 : .235), .47, 0);
+  if (!able) { P.armR = arm(1); P.armL = arm(-1); P.armR.rotation.z = .1; P.armL.rotation.z = -.1; }
+  if (sit) mk(b => { for (const k of [-1, 1]) { b.cap(.075, .3, k * .095, 0, .2, pants, { rx: 1.5 }); b.cap(.056, .3, k * .1, -.22, .38, lady ? skin : pants, { rx: .1 }); b.box(.085, .06, .2, k * .1, -.43, .43, lady ? suit : C.black); } }, low);
+  else if (lady && !o.walk) mk(b => { b.lathe([[0, .02], [.17, 0], [.195, -.1], [.2, -.22], [.25, -.44], [.24, -.445], [0, -.4]], 0, 0, 0, suit, { sz: .8 }); for (const k of [-1, 1]) { b.cyl(.058, .04, .46, k * .075, -.62, 0, skin, { seg: 12 }); b.box(.07, .05, .17, k * .075, -.868, .045, C.red); b.box(.03, .05, .03, k * .075, -.895, -.03, C.red); } }, low);
+  else { const leg = k => mk(b => { b.cyl(.088, .066, .46, 0, -.2, 0, pants, { seg: 14 }); b.cyl(.066, .115, .42, 0, -.63, 0, pants, { seg: 14 }); b.box(.095, .07, .25, 0, -.875, .045, C.black); }, low, k * .095, 0, 0); P.legR = leg(1); P.legL = leg(-1); }
   if (shade) { const s = plane(.95, .95, shade, { alpha: true, lit: false }); s.rotation.x = -Math.PI / 2; s.position.y = .012; G.add(s); }
-  if (o.kind === 'dealer') { P.armR.rotation.x = P.armL.rotation.x = -.35; } if (sit) { P.armR.rotation.x = -.45; P.armL.rotation.x = -.5; } if (o.kind === 'guard') { P.armR.rotation.set(-.35, 0, -.55); P.armL.rotation.set(-.35, 0, .55); }
-  P.rest = { r: P.armR.rotation.x, l: P.armL.rotation.x, rz: P.armR.rotation.z, lz: P.armL.rotation.z }; P.yaw = 0; P.boss = o.boss; P.groove = o.groove ?? (P.kind === 'idle' && !o.boss ? .3 + Math.random() * .4 : 0); P.next = 4 + Math.random() * 20;
+  if (sit && !able) { P.armR.rotation.x = -.45; P.armL.rotation.x = -.5; } if (o.kind === 'guard') { P.armR.rotation.set(-.35, 0, -.55); P.armL.rotation.set(-.35, 0, .55); }
+  if (!able) P.rest = { r: P.armR.rotation.x, l: P.armL.rotation.x, rz: P.armR.rotation.z, lz: P.armL.rotation.z }; P.yaw = 0; P.boss = o.boss; P.groove = o.groove ?? (P.kind === 'idle' && !o.boss ? .3 + Math.random() * .4 : 0); P.next = 4 + Math.random() * 20;
   // moods: 'win' claps and nods, 'big' throws both arms up, 'lose' shakes the head
   P.react = (k, sec = k === 'big' ? 2.4 : 1.4) => { P.mood = { k, t: 0, sec }; };
   P.update = (dt, eye, reduce) => {
+    if (able) { if (P.kind === 'idle' && (P.next -= dt) < 0) { P.next = 9 + Math.random() * 22; P.react(Math.random() < .2 ? 'big' : 'win', 1.3); } return live(P, dt, eye); }
     P.t += dt; const t = P.t; P.body.scale.y = 1 + Math.sin(t * 1.7) * .008; if (P.busy) return;
     if (P.mood && !P.path) return mood(P, dt, hip);
     if (P.groove && !P.path) P.body.position.y = hip - Math.abs(Math.sin(beat() * Math.PI)) * .022 * P.groove; // everyone nods along to the band
@@ -51,8 +55,7 @@ export function person(o = {}) {
     P.body.rotation.y = Math.sin(t * .31) * .09; P.body.rotation.z = Math.sin(t * .8) * .014;
     if (P.kind !== 'guard') { const g = Math.max(0, Math.sin(t * .5 + P.phase)); P.armR.rotation.x = P.rest.r - g * g * (P.gest ?? .5); P.armL.rotation.x = P.rest.l + Math.sin(t * .9) * .05; }
   };
-  P.phase = Math.random() * 6; if (o.drink) P.gest = 1.1; if (sit) P.gest = .35; if (o.kind === 'dealer') P.gest = .12;
-  P.deal = async (k = 1) => { P.busy++; const a = P.armR.rotation.x; await tween(.16, e => { P.armR.rotation.x = a - .55 * k * e; P.armR.rotation.y = -.5 * e; }, ease.out); await tween(.2, e => { P.armR.rotation.x = a - .55 * k * (1 - e); P.armR.rotation.y = -.5 * (1 - e); }); P.busy--; };
+  P.phase = Math.random() * 6; if (o.drink) P.gest = 1.1; if (sit) P.gest = .35;
   return P;
 }
 const tmp = new T.Vector3();
