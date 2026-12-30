@@ -38,6 +38,7 @@ function felt(g, w, h, side) {
   for (let i = 1; i < 4; i++) box(GX + 12 * CX, GZ + (3 - i) * CZ, CX, CZ, null, '2 to 1', 36);
   for (const [k, u, n, r] of OUT) box(GX + u * CX, GZ + 3 * CZ + r * D, n * CX, D, k === 'red' ? RED : k === 'black' ? BLK : null, SHORT[k] || (k === 'red' ? 'RED' : 'BLACK'), 46);
 }
+const TIP = () => `${touch ? 'Tap' : 'Click'} a number or colour to bet`;
 export class Roulette extends Game {
   constructor(o) {
     super({ id: 'roulette', name: 'Roulette', r: 2.3, ...o }); this.front = 1.35; this.bets = {}; this.stacks = {}; this.last = []; this.order = []; const G = this.group, b = new Builder();
@@ -63,7 +64,7 @@ export class Roulette extends Game {
     if (this.stage === 'spin') return { p: this.world(W.x + .12, 1.86, W.z + .62), l: this.world(W.x, TY, W.z - .02), hw: .56, hh: .5 };
     return view.portrait ? { p: this.world(.95, 3.0, -.03), l: this.world(.42, .86, -.03), hw: .54, hh: 1.08 } : { p: this.world(.4, 2.05, .82), l: this.world(.4, .86, -.0), hw: 1.18, hh: .56 };
   }
-  enter() { if (this.side !== view.portrait) { this.side = view.portrait; this.felt.redraw((g, w, h) => felt(g, w, h, this.side)); } this.bets = {}; this.order = []; super.enter(); if (!this.told) { this.told = true; ui.toast('Tap the felt to place chips'); } }
+  enter() { if (this.side !== view.portrait) { this.side = view.portrait; this.felt.redraw((g, w, h) => felt(g, w, h, this.side)); } this.bets = {}; this.order = []; super.enter(); if (!this.told) { this.told = true; ui.toast(TIP()); } }
   leave() { this.clear(); this.mark.visible = this.hov.visible = false; }
   clear() { for (const k in this.stacks) this.stacks[k].removeFromParent(); this.stacks = {}; this.bets = {}; this.order = []; }
   total() { return Object.values(this.bets).reduce((a, b) => a + b, 0); }
@@ -80,12 +81,12 @@ export class Roulette extends Game {
   tap(hit, ray) { const k = this.at(ray); if (k) this.place(k); }
   desc() {
     const t = this.total(), b = this.order.length ? betInfo(this.order.at(-1)[0]) : null;
-    return { sub: t ? `${money(t)} on the table. ${b.label} pays ${b.odds} to 1` : '', betLabel: 'Chip', bet: this.betRow(),
-      buttons: this.busy ? [] : [{ t: 'Spin', go: () => this.spin(), main: true, off: !t }, { t: 'Undo', go: () => this.undo(), off: !t }, t ? { t: 'Clear', go: () => { this.clear(); this.refresh(); } } : { t: 'Same again', go: () => this.again(), off: !this.prev }] };
+    return { sub: t ? `${money(t)} on the table. ${b.label} pays ${b.odds} to 1` : this.busy ? '' : TIP(), betLabel: 'Chip', bet: this.betRow(),
+      buttons: this.busy ? [] : [{ t: 'Spin', go: () => this.spin(), main: true }, { t: 'Red', go: () => this.place('red') }, { t: 'Black', go: () => this.place('black') }, ...(t ? [{ t: 'Undo', go: () => this.undo() }, { t: 'Clear', go: () => { this.clear(); this.refresh(); } }] : this.prev ? [{ t: 'Same again', go: () => this.again() }] : [])] };
   }
   rules() { return `<p>One zero, 37 pockets. Tap the felt to place as many chips as you like, then spin. Tap a line between numbers for a split or a corner. The table limit covers all your chips together.</p><table><tr><td>Single number</td><td>${35 + 5 * mod('straight')} to 1</td></tr><tr><td>Split (on a line)</td><td>17 to 1</td></tr><tr><td>Corner (on a cross)</td><td>8 to 1</td></tr><tr><td>Dozens, columns</td><td>2 to 1</td></tr><tr><td>Red${mod('red') ? ` (${(1 + .15 * mod('red')).toFixed(2)} to 1 for you)` : ''}, black, odd, even, 1-18, 19-36</td><td>1 to 1</td></tr></table><p>Winning chips also come back. Zero loses every bet except those on 0${mod('zero') ? ', but your Zero Hour upgrade returns even-money bets' : ''}.</p>`; }
   async spin() {
-    if (this.busy) return; const t = this.total(); if (!t) return ui.toast('Place a chip first'); if (!this.take(t)) return; this.hov.visible = this.mark.visible = false;
+    if (this.busy) return; const t = this.total(); if (!t) { sfx('click'); return ui.toast(`${TIP()}, then spin`); } if (!this.take(t)) return; this.hov.visible = this.mark.visible = false;
     this.prev = this.order.slice(); const n = pick(WHEEL_ORDER), sc = scoreRoulette(this.bets, n, mod, { lucky7: S.event?.id === 'lucky7' }), r = this.lock(t, sc.gross); this.stage = 'spin'; ui.look(this); this.refresh(); this.dealer.spin(W.x + .28, TY + .09, W.z - .37); await wait(.5);
     const idx = WHEEL_ORDER.indexOf(n), rel = idx * TAU / 37, T0 = 5.6, w0 = this.wheel.rotation.y; let lastB = -1; const run = rolling(), tr = this.trail ||= Array.from({ length: 7 }, (_, i) => { const m = new T.Mesh(new T.SphereGeometry(.014 - i * .0014, 8, 6), new T.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: .5 - i * .065, depthWrite: false })); this.group.add(m); return m; }); tr.forEach(m => { m.visible = true; m.position.copy(this.ball.position); });
     await tween(T0, (e, k) => { // the ball runs against the wheel, drops, skips over the frets and settles
