@@ -1,5 +1,5 @@
 import * as T from './three.js';
-import { initRender, scene, camera, draw, resize, watchFps, view, hush, renderer, juice } from './render.js';
+import { initRender, warm, scene, camera, draw, resize, watchFps, view, hush, renderer, juice } from './render.js';
 import { buildWorld, world, refreshWorld, paintQuota, block } from './world.js';
 import { tick, tween, wait, ease } from './build.js';
 import { fx } from './fx.js';
@@ -55,8 +55,14 @@ on('change', () => { ui.hud(); paintQuota(); }); on('level', () => refreshWorld(
 /* ---- input ---- */
 const cv = $('view'), ray = new T.Raycaster(), v2 = new T.Vector2(); let drag = null, stickId = null, lookId = null, org;
 const lock = () => { if (touch) return; try { cv.requestPointerLock()?.catch?.(() => { }); } catch { } }, locked = () => document.pointerLockElement === cv;
-document.addEventListener('pointerlockchange', () => { if (locked()) { P.wasLocked = true; P.lk = true; } else { if (P.lk && mode === 'walk' && !ui.modal) ui.open('pause'); P.lk = false; } });
-document.addEventListener('mousemove', e => { if (locked() && mode === 'walk' && !ui.modal) turn(e.movementX, e.movementY); });
+document.addEventListener('pointerlockchange', () => { if (locked()) { P.wasLocked = true; P.lk = true; lookId = null; lockT = performance.now(); } else { lookId = null; if (P.lk && mode === 'walk' && !ui.modal) ui.open('pause'); P.lk = false; } });
+// Browsers sometimes report one huge, false mouse step while the pointer is locked, which would throw the view round.
+// A real flick builds up over several events, so a lone step far bigger than the ones before it is dropped.
+let lockT = 0, pace = 0;
+document.addEventListener('mousemove', e => {
+  if (!locked() || mode !== 'walk' || ui.modal) return; const m = Math.hypot(e.movementX, e.movementY), jump = m > 90 && m > 6 * (pace + 8) || performance.now() - lockT < 60;
+  pace += ((jump ? Math.min(m, 90) : m) - pace) * .4; if (!jump) turn(e.movementX, e.movementY);
+});
 const aim = e => { const r = cv.getBoundingClientRect(); v2.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(v2, camera); return ray.ray; };
 const hitObj = n => { const o = ui.game[n]; if (!o) return false; const c = new T.Vector3(); o.getWorldPosition(c); if (n === 'lever') c.y += .3; return ray.ray.distanceToPoint(c) < (n === 'lever' ? .26 : .11); }, hitMesh = n => ui.game[n] && ray.intersectObject(ui.game[n], true).length > 0;
 cv.addEventListener('pointerdown', e => {
@@ -67,7 +73,7 @@ cv.addEventListener('pointerdown', e => {
 cv.addEventListener('pointermove', e => {
   if (drag) drag.m += Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0);
   if (e.pointerId === stickId) { let x = (e.clientX - P.so.x) / 52, y = (e.clientY - P.so.y) / 52; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } P.stick.x = x; P.stick.y = y; $('stick').firstElementChild.style.transform = `translate(${x * 38}px,${y * 38}px)`; }
-  else if (e.pointerId === lookId && !locked() && mode === 'walk') { turn(e.clientX - org.x, e.clientY - org.y, e.pointerType === 'mouse' ? 1.6 : 2.5); org = { x: e.clientX, y: e.clientY }; }
+  else if (e.pointerId === lookId && !locked() && mode === 'walk' && !ui.modal) { turn(e.clientX - org.x, e.clientY - org.y, e.pointerType === 'mouse' ? 1.6 : 2.5); org = { x: e.clientX, y: e.clientY }; }
   if (mode === 'play' && ui.game && !ui.modal && e.pointerType === 'mouse') { ui.game.hover?.(aim(e)); }
 });
 const up = e => { if (e.pointerId === stickId) { stickId = null; P.stick.x = P.stick.y = 0; $('stick').classList.remove('on'); $('stick').firstElementChild.style.transform = ''; } if (e.pointerId === lookId) lookId = null; if (drag && mode === 'play' && ui.game && !ui.modal && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 14 && e.type === 'pointerup') { const r = aim(e); if (ui.game.busy && ui.panelH && !ui.game.live && !(ui.game.turn >= 0)) fast = 3.2; else if (!ui.game.busy) ui.game.tap(hitObj, r, hitMesh); } drag = null; };
@@ -80,10 +86,16 @@ addEventListener('keydown', e => {
 /* ---- main loop ---- */
 const tintC = new T.Color(), dir = new T.Vector3(), to = new T.Vector3();
 function find() { let b = null, bd = 9; camera.getWorldDirection(dir); for (const s of stations) { const p = s.spot, d = Math.hypot(p.x - P.x, p.z - P.z); if (d > s.r || d > bd) continue; to.set(s.group.position.x - P.x, 0, s.group.position.z - P.z).normalize(); if (to.x * dir.x + to.z * dir.z < .45) continue; bd = d; b = s; } near = b; ui.prompt(b && b.prompt(), b && b.why()); }
+// Room kept for the control panel. Set once on sitting down (with space for the result), so the view never shifts between rounds.
+const seat = { g: null, w: 0, h: 0, room: 0 };
+function panelRoom(g) {
+  if (mode !== 'play' || !g || !ui.panelH) { seat.g = null; return 0; }
+  if (seat.g !== g || seat.w !== view.w || seat.h !== view.h) Object.assign(seat, { g, w: view.w, h: view.h, room: ui.panelH + (g.full || g.result ? 0 : 49) }); return seat.room;
+}
 export function frame(dt, real = dt) { // `real` keeps the level clock honest when frames are slow
   clock += dt; const g = ui.game; if (!(g && g.busy)) fast = 1; tick(dt * fast); if (mode === 'walk' && !ui.modal) { move(dt); find(); } if (S && !S.over && mode !== 'menu' && !document.hidden) { S.stats.time += dt; if ((saveT += dt) > 15) { saveT = 0; save(); } }
   if (S && !S.over && !S.offer && mode !== 'menu' && !ui.modal && !document.hidden) { passTime(real); if (S.left <= 0 && !g?.busy) ui.timeUp(); }
-  view.shiftTo = mode === 'play' && g?.full ? g.shift || 0 : mode === 'play' && ui.panelH ? (view.h < 480 ? 18 : ui.panelH * .5) - 18 : 0; view.sxTo = mode === 'play' && !g?.full && ui.panelH && view.h < 480 ? Math.min(330, view.w * .44) / 2 : 0; cam(dt, clock, ui.panelH); ui.eye.x = camera.position.x; ui.eye.z = camera.position.z; ui.tick(dt); fx.update(dt, clock);
+  const room = panelRoom(g); view.shiftTo = mode === 'play' && g?.full ? g.shift || 0 : room ? (view.h < 480 ? 18 : room * .5) - 18 : 0; view.sxTo = mode === 'play' && !g?.full && ui.panelH && view.h < 480 ? Math.min(330, view.w * .44) / 2 : 0; cam(dt, clock, room); ui.eye.x = camera.position.x; ui.eye.z = camera.position.z; ui.tick(dt); fx.update(dt, clock);
   for (const p of world.people) { const r = p.root.position; if (Math.hypot(r.x - camera.position.x, r.z - camera.position.z) < 22) p.update(dt, ui.eye); } for (const s of stations) s.update?.(dt); for (const a of world.anim) a(clock, ui.eye);
   const zone = mode === 'menu' ? 'hall' : zoneOf(camera.position.x, camera.position.z); setZone(zone); juice.tint.lerp(tintC.set(TINT[zone]), Math.min(1, dt * 2)); ui.yaw = camera.rotation.y;
 }
@@ -92,7 +104,7 @@ async function boot() {
   const say = t => $('loadText').textContent = t, breathe = () => new Promise(r => setTimeout(r, 20));
   try {
     say('Inking the signs'); await Promise.race([Promise.all(['64px Shrikhand', '64px Monoton', '64px "Bowlby One"', '64px "Barlow Condensed"', '64px Limelight', '64px Bangers'].map(f => document.fonts.load(f, 'A7$'))), new Promise(r => setTimeout(r, 4000))]); await breathe();
-    initRender(cv); say('Laying the carpet'); await breathe(); buildWorld(scene); say('Dealing in the staff'); await breathe(); furnish(); fx.init(scene, world.tx.glow); scene.traverse(o => { if (o.isMesh && !o.material.isShaderMaterial) { } }); refreshWorld(true); scene.traverse(o => { if (o.isLight) o.layers.enable(1); }); renderer.shadowMap.needsUpdate = true; say('Warming up the lights'); await breathe(); toMenu(); rig.k = 1; frame(.016); draw(0); $('loading').remove(); requestAnimationFrame(loop);
+    initRender(cv); say('Laying the carpet'); await breathe(); buildWorld(scene); say('Dealing in the staff'); await breathe(); furnish(); fx.init(scene, world.tx.glow); scene.traverse(o => { if (o.isMesh && !o.material.isShaderMaterial) { } }); refreshWorld(true); scene.traverse(o => { if (o.isLight) o.layers.enable(1); }); renderer.shadowMap.needsUpdate = true; say('Warming up the lights'); await breathe(); toMenu(); rig.k = 1; frame(.016); warm(); draw(0); $('loading').remove(); requestAnimationFrame(loop);
     if (window.__test) Object.assign(window, { G: { stations, P, ui, frame, draw, use, world, renderer, camera, view, find, get S() { return S; }, get mode() { return mode; }, get clock() { return clock; }, rig, scene } });
   } catch (e) { console.error(e); say('This device could not open the casino. It needs a browser with WebGL 2.'); }
 }

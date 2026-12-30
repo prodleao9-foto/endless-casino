@@ -80,8 +80,9 @@ export function initRender(canvas) {
   postMesh = new T.Mesh(new T.PlaneGeometry(2, 2), post); postMesh.frustumCulled = false; postScene.add(postMesh);
   resize(); addEventListener('resize', resize);
 }
-let autoScale = 1;
+let autoScale = 1, key = '';
 export function resize() {
+  if (view.w === innerWidth && view.h === innerHeight && key === settings.quality + autoScale + devicePixelRatio) return; key = settings.quality + autoScale + devicePixelRatio;
   const w = view.w = innerWidth, h = view.h = innerHeight; view.portrait = w < h * .9;
   // [sharpest pixel ratio, most pixels to draw]. The canvas itself always matches the screen, up to 2 pixels per point.
   const q = settings.quality, [top, budget] = { low: [1, 1.2e6], medium: [1.5, 2.4e6], high: [2, 9e6], auto: [2, 4.2e6] }[q] || [2, 4.2e6], own = devicePixelRatio || 1;
@@ -108,6 +109,11 @@ export function watchFps(dt) {
 }
 // Drains the colour out of the room. With `soft` it eases there instead of jumping.
 let hushTo = 0; export const hush = (v, soft) => { hushTo = v; if (!soft) post.uniforms.hush.value = v; };
+// Draw everything once behind the loading screen, seen or not, so nothing stalls the picture the first time you look at it.
+export function warm() {
+  const off = []; scene.traverse(o => { if (o.frustumCulled && (o.isMesh || o.isPoints || o.isSprite)) { off.push(o); o.frustumCulled = false; } });
+  renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null); off.forEach(o => { o.frustumCulled = true; });
+}
 export function draw(t) {
   view.shift += (view.shiftTo - view.shift) * .12;
   view.sx += (view.sxTo - view.sx) * .12;

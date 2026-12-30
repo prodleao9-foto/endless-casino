@@ -1,7 +1,7 @@
 // Every balance number lives here. Change values freely; nothing else needs touching.
 export const CONFIG = {
   startMoney: 500,
-  levelSeconds: 180,           // time to reach each quota; stands still while a menu is open
+  levelSeconds: 300,           // time to reach each quota; stands still while a menu is open
   wheelSeconds: 15,            // what the gold wedge on the Wheel of Fortune adds
   minBet: 5,
   // Quotas for the opening levels. After the table runs out the curve below takes over for ever.

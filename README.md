@@ -72,13 +72,14 @@ Then open http://localhost:8000. There is no build step and nothing to install. 
 
 ## Design decisions worth knowing
 
-- **Three minutes a level** (`levelSeconds`) replaces the brief's limited actions. The clock runs while walking and playing and stops while a menu is open. A round started in time is played out. With the quota in hand at zero, you can still walk to the cashier, but not bet.
+- **Five minutes a level** (`levelSeconds`) replaces the brief's limited actions. The clock runs while walking and playing and stops while a menu is open. A round started in time is played out. With the quota in hand at zero, you can still walk to the cashier, but not bet.
 - **Slot machines fill the screen.** A painted front closes in around the reels, then the camera draws only that machine (three.js layer 1).
 - **Celebrations follow real profit.** A returned bet is never dressed up as a win, and reels stop at a fixed pace: no slow last reel, no near-miss hints.
 - **Baccarat** uses the standard third-card table with eight decks. Tie pays 9 to 1. Banker pays a true 0.95: payouts are whole dollars, and leftover cents (`S.cents`) go to the next Banker win. The round has no choices after the deal, so it is settled and saved before the cards are shown.
 - **Sounds of winning** (count-up, streak bells, fanfare, vibration) play only on a real profit. Returned bets and losses stay quiet.
 - **Picture quality**: the ink pass is followed by a smoothing pass at the screen's own resolution. Auto quality lowers the resolution on slow devices, and goes back if that did not help.
 - **Table characters** have jointed arms (`js/arms.js`). Their hands rest on the table edge and follow the real cards, chips and wheel. This never changes the timing of a game.
+- **The camera holds still at a table.** It leaves room for the result lines when you sit down, so the panel can grow and fold without moving the picture.
 - **Occupied machines** play themselves with the real reels and rules. It is only for show.
 - **Flashing lights** off in Settings keeps every bulb steady and turns off the impact effect.
 - **Skills add to upgrades** through the same `mod(key)`, so a game never needs to know which one gave a bonus. They are small on purpose: the full tree costs 40 points.
