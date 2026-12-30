@@ -129,7 +129,7 @@ const GO = {
 };
 document.addEventListener('input', e => { const k = e.target.dataset?.set; if (!k) return; settings[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'range' ? +e.target.value : e.target.value; saveSettings(); levels(); if (k === 'sfx') sfx('chip'); if (k === 'quality') ui.hooks.quality(); });
 ui.treeCount = () => { $('mTree').textContent = treeLabel(); };
-ui.menu = () => { ui.treeCount(); const s = hasSave(); $('mCont').hidden = !s; if (s) $('mCont').querySelector('small').textContent = `Level ${s.level}, ${money(s.money)}`; };
+ui.menu = () => { ui.treeCount(); const s = hasSave(); $('mCont').hidden = !s; $('menu').classList.toggle('more', !!s); if (s) $('mCont').querySelector('small').textContent = `Level ${s.level}, ${money(s.money)}`; };
 /* after every settled bet */
 ui.after = g => {
   ui.hud(); if (isBust()) { const why = endReason(); g.busy = true; setTimeout(() => ui.lose(why), 1700); return; }

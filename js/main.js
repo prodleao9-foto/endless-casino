@@ -44,12 +44,12 @@ Object.assign(ui.hooks, {
   leave, use, fast: () => { fast = 3.2; }, pause: () => mode === 'walk' && ui.open('pause'), resume: () => { P.keys = {}; if (mode === 'walk' && P.wasLocked) lock(); }, quality: resize, bought: () => refreshWorld(true),
   menu: () => { if (ui.game) { ui.game.busy = false; ui.game.leave(); ui.game = null; ui.closePanel(); } if (S && !S.over) save(); leaveRun(); P.wasLocked = false; toMenu(); },
   lost: () => { if (ui.game) { ui.game.busy = false; } P.on = false; },
-  start: cont => { startAudio(); hush(0); if (ui.game) { ui.game.busy = false; ui.game.leave(); ui.game = null; ui.closePanel(); } if (!(cont && continueRun())) newRun(); spawn(); ui.snap(); setMode('walk'); go('walk', null, 1.6); refreshWorld(true); if (S.offer) ui.open('offer'); else { announce(); if (isBust()) ui.lose(endReason()); } if (!touch) { P.wasLocked = true; lock(); } },
+  start: cont => { startAudio(); hush(0, true); if (ui.game) { ui.game.busy = false; ui.game.leave(); ui.game = null; ui.closePanel(); } if (!(cont && continueRun())) newRun(); spawn(); ui.snap(); setMode('walk'); go('walk', null, 1.6); refreshWorld(true); if (S.offer) ui.open('offer'); else { announce(); if (isBust()) ui.lose(endReason()); } if (!touch) { P.wasLocked = true; lock(); } },
   paid: async () => { const b = world.bills.children; for (let i = 0; i < b.length; i++) { b[i].visible = true; if (i % 2 === 0) sfx('cash'); await wait(.07); } await wait(.5); b.forEach(x => x.visible = false); },
   levelUp: c => { refreshWorld(); ui.snap(); sfx('levelup'); ui.burst('LEVEL ' + S.level, 'Quota ' + money(S.quota), 'big'); setTimeout(() => ui.toast(`House credit: ${money(c)}`), 900); setTimeout(announce, 3400); if (P.wasLocked) lock(); },
 });
 function announce() { if (S?.event && mode !== 'menu') { const e = EVENTS[S.event.id]; ui.burst(e.name.toUpperCase(), '', 'win'); ui.toast(eventDesc(S.event.id)); sfx(S.event.id === 'blackout' ? 'power' : 'bell'); } }
-function toMenu() { hush(0); setMode('menu'); ui.menu(); refreshWorld(true); go('station', t => { const a = t * .045; return { p: new T.Vector3(Math.sin(a) * 6.5, 3.1 + Math.sin(a * 1.7) * .5, 7.2 + Math.cos(a) * 2.6), l: new T.Vector3(Math.sin(a * .6) * -2.5, 1.55, -5), fov: view.portrait ? 74 : 56 }; }, 1.4); }
+function toMenu() { hush(.72); setMode('menu'); ui.menu(); refreshWorld(true); go('station', t => { const a = 9.95 + Math.sin(t * .13) * .05; return { p: new T.Vector3(Math.sin(a) * 6.5, 3.1 + Math.sin(a * 1.7) * .5, 7.2 + Math.cos(a) * 2.6), l: new T.Vector3(Math.sin(a * .6) * -2.5, 1.55, -5), fov: view.portrait ? 74 : 56 }; }, 1.4); }
 on('change', () => { ui.hud(); paintQuota(); }); on('level', () => refreshWorld()); on('skills', () => S && refreshWorld(true)); on('rescue', t => setTimeout(() => ui.toast(t), 1500));
 
 /* ---- input ---- */

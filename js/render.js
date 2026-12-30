@@ -106,11 +106,13 @@ export function watchFps(dt) {
   slow = f < 36 ? slow + 1 : Math.min(slow, 0); // two slow spells in a row, so a hiccup while loading does not count
   if (slow > 1 && autoScale > .5) { before = { f, scale: autoScale }; slow = 0; autoScale *= .75; resize(); }
 }
-export const hush = v => post.uniforms.hush.value = v;
+// Drains the colour out of the room. With `soft` it eases there instead of jumping.
+let hushTo = 0; export const hush = (v, soft) => { hushTo = v; if (!soft) post.uniforms.hush.value = v; };
 export function draw(t) {
   view.shift += (view.shiftTo - view.shift) * .12;
   view.sx += (view.sxTo - view.sx) * .12;
   if (Math.abs(view.shift) > .5 || view.sx > .5) camera.setViewOffset(view.w, view.h, view.sx, view.shift, view.w, view.h); else if (camera.view?.enabled) camera.clearViewOffset();
+  const hs = post.uniforms.hush; hs.value += (hushTo - hs.value) * .05; if (Math.abs(hushTo - hs.value) < .004) hs.value = hushTo;
   post.uniforms.time.value = t; post.uniforms.punch.value = juice.punch; post.uniforms.pix.value = 2 * Math.tan(camera.fov * Math.PI / 360) / rt.height;
   renderer.setRenderTarget(rt); renderer.render(scene, camera);
   postMesh.material = post; renderer.setRenderTarget(inked); renderer.render(postScene, postCam);
