@@ -19,7 +19,6 @@ export const CONFIG = {
   highLowMaxSteps: 10,
   gauntlet: { calls: 4, pays: 4, eventPays: 5 }, // the Private Table; eventPays on Private Table nights
   blackoutSeconds: 60,
-  skillPointsPerQuota: 1,      // skill costs and effects are in js/skills.js
   jackpot: { base: 150, step: 3 }, // Vault jackpot multiplier, grows with every slot spin
 };
 export const nice = v => { // round to a tidy money figure

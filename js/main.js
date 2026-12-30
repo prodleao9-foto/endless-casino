@@ -50,7 +50,7 @@ Object.assign(ui.hooks, {
 });
 function announce() { if (S?.event && mode !== 'menu') { const e = EVENTS[S.event.id]; ui.burst(e.name.toUpperCase(), '', 'win'); ui.toast(eventDesc(S.event.id)); sfx(S.event.id === 'blackout' ? 'power' : 'bell'); } }
 function toMenu() { hush(.72); setMode('menu'); ui.menu(); refreshWorld(true); go('station', t => { const a = 9.95 + Math.sin(t * .13) * .05; return { p: new T.Vector3(Math.sin(a) * 6.5, 3.1 + Math.sin(a * 1.7) * .5, 7.2 + Math.cos(a) * 2.6), l: new T.Vector3(Math.sin(a * .6) * -2.5, 1.55, -5), fov: view.portrait ? 74 : 56 }; }, 1.4); }
-on('change', () => { ui.hud(); paintQuota(); }); on('level', () => refreshWorld()); on('skills', () => S && refreshWorld(true)); on('rescue', t => setTimeout(() => ui.toast(t), 1500));
+on('change', () => { ui.hud(); paintQuota(); }); on('level', () => refreshWorld());
 
 /* ---- input ---- */
 const cv = $('view'), ray = new T.Raycaster(), v2 = new T.Vector2(); let drag = null, stickId = null, lookId = null, org;
